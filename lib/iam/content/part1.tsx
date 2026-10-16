@@ -95,7 +95,8 @@ export const part1: RawContent = {
         paragraphs: [
           <>
             The IAM API takes policy documents as <strong>JSON strings</strong>, so you build the object in code and <code>JSON.stringify</code> it. The service checks the grammar on
-            the way in; a mistake comes back as <code>MalformedPolicyDocument</code> with a sentence that says what&apos;s wrong.
+            the way in; a mistake comes back as <code>MalformedPolicyDocument</code> with a sentence that says what&apos;s wrong. <code>CreatePolicy</code> makes a standalone policy
+            object you can attach to many roles — a <em>customer managed</em> policy. Quest 6 compares it with the inline kind.
           </>,
         ],
         codeSnippets: [
@@ -119,10 +120,10 @@ console.log(Policy.Arn); // arn:aws:iam::111122223333:policy/PokedexTableRead`
     quiz: {
       prompt: <>A policy allows <code>dynamodb:GetItem</code> on the table&apos;s ARN but has no <code>Version</code> element. What does IAM do?</>,
       options: [
-        "A) Rejects it with MalformedPolicyDocument",
-        "B) Accepts it and reads it as the 2008-10-17 language, so policy variables like ${aws:username} are treated as plain text",
-        "C) Accepts it and defaults to 2012-10-17",
-        "D) Accepts it but ignores the statement until a Version is added",
+        "A) It rejects the document with MalformedPolicyDocument",
+        "B) It accepts it and ignores the statement until a Version is added",
+        "C) It accepts it and reads it as the 2008-10-17 language",
+        "D) It accepts it and reads it as the 2012-10-17 language",
       ],
       answer: <>IAM accepts a document without <code>Version</code> and defaults to 2008-10-17. The statement works, but anything that needs the 2012 language — policy variables above all — silently fails to match. That&apos;s why every policy starts with <code>&quot;Version&quot;: &quot;2012-10-17&quot;</code>.</>,
     },
@@ -171,8 +172,8 @@ console.log(Policy.Arn); // arn:aws:iam::111122223333:policy/PokedexTableRead`
         paragraphs: [
           <>
             Every role has two kinds of policy. Its <strong>permissions policies</strong> say what the role can do (next quest). Its <strong>trust policy</strong> says who can become it.
-            The trust policy is a resource-based policy attached to the role, so it has a <code>Principal</code> element — and because the role <em>is</em> the resource, it has no{" "}
-            <code>Resource</code>.
+            The trust policy is attached to the role itself rather than to a caller, so it has a <code>Principal</code> element — and because the role <em>is</em> the resource, it has
+            no <code>Resource</code>.
           </>,
         ],
         codeSnippets: [
@@ -236,10 +237,10 @@ const { Role } = await client.send(
     quiz: {
       prompt: <>Why does a Lambda execution role need a trust policy at all?</>,
       options: [
-        "A) The trust policy lists which AWS actions the function may call",
-        "B) The trust policy says who may assume the role — here the Lambda service — while what the role can do comes from its permissions policies",
-        "C) The trust policy stores the access key the function uses",
-        "D) Without one the role is public, so the trust policy makes it private",
+        "A) It says who may assume the role — here, the Lambda service",
+        "B) It lists which AWS actions the function may call",
+        "C) It holds the access key the function signs its requests with",
+        "D) It makes the role private; without one, any account can use it",
       ],
       answer: <>Trust and permissions are separate. The trust policy answers &ldquo;who may become this role?&rdquo; (<code>sts:AssumeRole</code> for <code>lambda.amazonaws.com</code>). The permissions policies, next quest, answer &ldquo;what may the role do?&rdquo;.</>,
     },
@@ -345,10 +346,10 @@ await client.send(
     quiz: {
       prompt: <>A function only runs <code>Query</code> against <code>alola-pokedex</code> and its <code>by-type</code> index. Which statement is least privilege?</>,
       options: [
-        "A) dynamodb:* on the table ARN",
-        "B) dynamodb:Query on arn:aws:dynamodb:ap-south-1:111122223333:table/alola-pokedex",
-        "C) dynamodb:Query on the table ARN and on arn:aws:dynamodb:ap-south-1:111122223333:table/alola-pokedex/index/*",
-        "D) dynamodb:Query on *",
+        "A) dynamodb:* on the table ARN and the index ARN",
+        "B) dynamodb:Query on the table ARN",
+        "C) dynamodb:Query on the table ARN and the index ARN",
+        "D) dynamodb:Query on *, plus a Deny on every other table",
       ],
       answer: <>Option B is too tight: a Query against an index names the index ARN, which the table ARN doesn&apos;t match, so the call fails. Option C covers both resources with one action — exactly what the code does.</>,
     },
@@ -364,7 +365,7 @@ await client.send(
     ),
     keyTakeaways: [
       <>Everything starts as an <strong>implicit deny</strong>. A request is allowed only if some statement explicitly allows it.</>,
-      <>An <strong>explicit deny</strong> anywhere wins over every allow. It&apos;s the only way to make a permission impossible to grant.</>,
+      <>An <strong>explicit deny</strong> anywhere wins over every allow. Inside a policy, it&apos;s the only way to make an action impossible however many allows are added later.</>,
       <>A Deny only works if it <em>matches</em> the request: same action, same resource, conditions true. S3 objects and buckets have different ARNs.</>,
     ],
     sections: [
@@ -379,10 +380,11 @@ await client.send(
         bullets: [
           <><strong>1. Explicit deny.</strong> If any statement in any policy denies the request, the answer is Deny. Done.</>,
           <><strong>2. Organisation policies.</strong> If the account is in an organisation with SCPs or RCPs, one of them must allow the action, or it&apos;s denied.</>,
-          <><strong>3. Resource-based policy.</strong> Within one account, an allow in the resource&apos;s policy for this principal is enough: the request is allowed.</>,
+          <><strong>3. Resource-based policy.</strong> Within one account, an allow in the resource&apos;s policy for this principal is enough: the request is allowed and the walk ends.</>,
           <><strong>4. Identity-based policy.</strong> Otherwise a policy on the principal must allow it, or the request is implicitly denied.</>,
-          <><strong>5. Permissions boundary, 6. Session policy.</strong> If present, each must also allow it. Quests 8 and 10.</>,
+          <><strong>5. Permissions boundary, 6. Session policy.</strong> If the principal has one, it must allow the action too. Quests 8 and 10 add these.</>,
         ],
+        callout: <>For now, steps 1 and 4 are the whole story: a Deny that matches, or no Allow at all. The explorer below has switches for every layer, so you can see where SCPs, boundaries and session policies slot in when you reach them.</>,
         visual: <DecisionExplorer />,
       },
       {
@@ -435,14 +437,14 @@ await client.send(
       },
     ],
     quiz: {
-      prompt: <>An identity policy allows <code>s3:*</code> on <code>arn:aws:s3:::media/*</code>, and a second statement denies <code>s3:DeleteObject</code> on <code>arn:aws:s3:::media</code>. Can the role delete <code>media/x.png</code>?</>,
+      prompt: <>A role&apos;s policy allows <code>s3:*</code> on <code>arn:aws:s3:::media</code> and <code>arn:aws:s3:::media/*</code>. A second statement denies <code>s3:ListBucket</code> on <code>arn:aws:s3:::media/*</code>. Can the role list the bucket?</>,
       options: [
-        "A) No — an explicit deny always wins",
-        "B) Yes — the Deny names the bucket ARN, a DeleteObject request names the object ARN, so no Deny matched and the Allow stands",
-        "C) No — s3:* never includes delete actions",
-        "D) Yes — Allow statements are evaluated before Deny statements",
+        "A) No — an explicit deny anywhere in the policy wins over the allow",
+        "B) Yes — ListBucket acts on the bucket ARN, so a Deny on media/* never matches",
+        "C) No — s3:* does not include ListBucket, which must be allowed on its own",
+        "D) Yes — a Deny only counts when it appears before the Allow in the list",
       ],
-      answer: <>An explicit deny wins only when it matches. <code>DeleteObject</code> acts on an object, so its resource is <code>arn:aws:s3:::media/x.png</code>; the Deny on the bare bucket ARN never applies and the <code>s3:*</code> allow goes through.</>,
+      answer: <>An explicit deny wins only when it matches the request. <code>ListBucket</code> is a bucket-level action, so its resource is <code>arn:aws:s3:::media</code>; the Deny written against <code>media/*</code> never applies and the <code>s3:*</code> allow stands — the mirror image of the practice bug.</>,
     },
   },
 
@@ -458,7 +460,7 @@ await client.send(
     keyTakeaways: [
       <>A <code>Condition</code> makes a statement apply only when the request context matches: who is calling, from where, with what tags, for which keys.</>,
       <><strong>Policy variables</strong> like <code>{"${cognito-identity.amazonaws.com:sub}"}</code> are replaced per request, so one statement serves every trainer.</>,
-      <>Multivalued keys (<code>dynamodb:LeadingKeys</code>) need a set operator: <code>ForAllValues:StringEquals</code>. A plain <code>StringEquals</code> is always false against them.</>,
+      <>Multivalued keys (<code>dynamodb:LeadingKeys</code>) need a set operator: <code>ForAllValues:StringEquals</code>. A plain <code>StringEquals</code> is false for any request that carries more than one value.</>,
     ],
     sections: [
       {
@@ -496,9 +498,14 @@ await client.send(
         title: h(FiKey, "Policy variables"),
         paragraphs: [
           <>
-            Inside a <code>Resource</code> or a condition value, <code>{"${key}"}</code> is replaced by the request&apos;s value for that key. <code>{"${aws:username}"}</code> is the
-            IAM user name; <code>{"${aws:PrincipalTag/team}"}</code> a tag on the caller; <code>{"${cognito-identity.amazonaws.com:sub}"}</code> the identity Cognito gave this
-            trainer. One statement, evaluated with each caller&apos;s own values.
+            Inside a <code>Resource</code> or a condition value, <code>{"${key}"}</code> is replaced by the request&apos;s value for that key. The simplest is{" "}
+            <code>{"${aws:username}"}</code>: a policy that allows <code>s3:GetObject</code> on <code>{"home/${aws:username}/*"}</code> gives every IAM user their own folder with one
+            statement. <code>{"${aws:PrincipalTag/team}"}</code> reads a tag on the caller instead (Quest 11).
+          </>,
+          <>
+            The trainers aren&apos;t IAM users. They sign in to the app with Amazon Cognito, which gives each of them a stable identity ID and lets the app assume{" "}
+            <code>TrainerAppRole</code> on their behalf. That ID arrives in the request context as <code>cognito-identity.amazonaws.com:sub</code>, so{" "}
+            <code>{"${cognito-identity.amazonaws.com:sub}"}</code> means &ldquo;whoever is calling right now&rdquo;. One statement, evaluated with each caller&apos;s own values.
           </>,
           <>
             Variables only work with <code>Version: &quot;2012-10-17&quot;</code>. Under the 2008 language they&apos;re literal text, and the condition quietly never matches.
@@ -536,8 +543,8 @@ await client.send(
         ],
         bullets: [
           <>Don&apos;t grant <code>dynamodb:Scan</code> here: a Scan reads every partition, so <code>LeadingKeys</code> can&apos;t limit it.</>,
-          <><code>ForAllValues</code> is vacuously true when the key is absent. That&apos;s fine for DynamoDB data calls, which always set it; for other keys, pair it with a <code>Null</code> check.</>,
-          <>A single-valued operator (<code>StringEquals</code>) against a multivalued key evaluates to <strong>false</strong>. IAM Access Analyzer&apos;s policy validation flags this mistake.</>,
+          <><code>ForAllValues</code> is vacuously true when the key is absent. Every key-based DynamoDB call sets <code>LeadingKeys</code>, so that&apos;s fine here; for other keys, pair it with a <code>Null</code> check.</>,
+          <>A single-valued operator (<code>StringEquals</code>) against a multivalued key is <strong>false</strong> as soon as a request carries more than one value. IAM Access Analyzer&apos;s policy validation flags this mistake.</>,
         ],
         callout: <>Conditions are the difference between &ldquo;may read the table&rdquo; and &ldquo;may read their own row of the table&rdquo;. They&apos;re how one policy scales to a million trainers.</>,
       },
@@ -545,12 +552,12 @@ await client.send(
     quiz: {
       prompt: <>Why must the <code>dynamodb:LeadingKeys</code> condition use <code>ForAllValues:StringEquals</code> rather than <code>StringEquals</code>?</>,
       options: [
-        "A) LeadingKeys is multivalued — a BatchGetItem names many partition keys — so a set operator is needed, and ForAllValues requires every key in the request to match",
-        "B) ForAllValues is evaluated faster than StringEquals",
-        "C) StringEquals can't compare against a policy variable",
-        "D) It's a style convention; both behave the same",
+        "A) ForAllValues is required whenever a condition value is a policy variable",
+        "B) StringEquals cannot compare a context key with a Cognito identity in a policy variable",
+        "C) LeadingKeys is multivalued, so a set operator decides how its values are compared",
+        "D) They behave the same; ForAllValues is the documented style for DynamoDB",
       ],
-      answer: <>Multivalued context keys need <code>ForAllValues</code> or <code>ForAnyValue</code>. With a plain <code>StringEquals</code> the condition is false whenever the request has more than one key — and DynamoDB requires the set operator for <code>LeadingKeys</code>.</>,
+      answer: <>Multivalued context keys need <code>ForAllValues</code> or <code>ForAnyValue</code>, which say how the request&apos;s several values are compared with yours. With a plain <code>StringEquals</code> the condition is false for any request that carries more than one key — and DynamoDB requires the set operator for <code>LeadingKeys</code>. <code>ForAllValues</code> makes every key in the request match; that&apos;s what keeps a mixed batch out.</>,
     },
   },
 
@@ -630,10 +637,10 @@ for (const RoleName of ["PokedexApiRole", "PokedexImportRole", "PokedexSearchRol
     quiz: {
       prompt: <>A teammate wants to narrow <code>AmazonDynamoDBFullAccess</code> to one table by editing it. What happens?</>,
       options: [
-        "A) The edit applies to every AWS account that uses the policy",
-        "B) It can't be edited — AWS managed policies are read-only; copy it into a customer managed policy and narrow that",
-        "C) IAM creates a new version of the AWS managed policy in your account",
-        "D) The edit works but requires the root user",
+        "A) The edit applies in every AWS account that has the policy attached, so AWS blocks most of it",
+        "B) IAM creates a new version of the AWS managed policy in your account",
+        "C) The edit works, but only the account's root user can save it",
+        "D) It can't be edited; you copy it into a customer managed policy and narrow that",
       ],
       answer: <>AWS managed policies belong to AWS and change only when AWS updates them. To narrow one, create a customer managed policy (the console&apos;s &ldquo;copy&rdquo; does exactly this) and attach that instead.</>,
     },

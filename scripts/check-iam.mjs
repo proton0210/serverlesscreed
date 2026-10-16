@@ -32,7 +32,7 @@ async function check(questId, code, status = 200) {
 }
 
 const ids = Object.keys(iamExercises);
-assert.equal(ids.length, 11, "exercises for quests 1–11");
+assert.equal(ids.length, 12, "exercises for quests 1–12");
 for (const id of ids) {
   const { problemCode, solutionCode } = iamExercises[id];
   const starter = await check(id, problemCode);
@@ -92,7 +92,7 @@ async function cert(body, status) {
 // IAM stamps never count toward other courses' certificates: quest ids are prefixed "iam:".
 assert.ok((await cert({ tier: "s3-foundations", name: "Test Learner", learnerId, stamps }, 400)).missing.length > 0, "IAM stamps must not unlock S3");
 const partial = stamps.filter((t) => !JSON.parse(Buffer.from(t.split(".")[0], "base64url")).q.endsWith("quest-12"));
-assert.deepEqual((await cert({ tier: "iam-advanced", name: "Test Learner", learnerId, stamps: partial }, 400)).missing, ["iam:quest-12:check"]);
+assert.deepEqual((await cert({ tier: "iam-advanced", name: "Test Learner", learnerId, stamps: partial }, 400)).missing, ["iam:quest-12:code", "iam:quest-12:check"]);
 const issued = {};
 for (const tier of ["iam-foundations", "iam-advanced", "iam-practitioner"]) {
   issued[tier] = await cert({ tier, name: "Test Learner", learnerId, stamps }, 201);

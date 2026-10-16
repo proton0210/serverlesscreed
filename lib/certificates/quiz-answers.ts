@@ -40,17 +40,17 @@ export const CDK_QUIZ_ANSWERS: Record<string, number> = {
 
 /** Learn IAM checks, graded by /api/iam/check-answer. */
 export const IAM_QUIZ_ANSWERS: Record<string, number> = {
-  "quest-1": 1,
-  "quest-2": 1,
+  "quest-1": 2,
+  "quest-2": 0,
   "quest-3": 2,
   "quest-4": 1,
-  "quest-5": 0,
-  "quest-6": 1,
-  "quest-7": 1,
+  "quest-5": 2,
+  "quest-6": 3,
+  "quest-7": 0,
   "quest-8": 2,
-  "quest-9": 2,
-  "quest-10": 1,
-  "quest-11": 1,
+  "quest-9": 0,
+  "quest-10": 3,
+  "quest-11": 2,
   "quest-12": 1,
 };
 

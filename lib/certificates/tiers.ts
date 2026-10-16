@@ -21,7 +21,7 @@ const CHECK_ONLY: Record<CourseId, Set<string>> = {
   dynamodb: new Set(["quest-1", "quest-2"]),
   s3: new Set(["quest-12"]),
   cdk: new Set(),
-  iam: new Set(["quest-12"]),
+  iam: new Set(),
 };
 
 export const COURSE_EDITION = "September 2026 edition";
@@ -44,7 +44,7 @@ export type Tier = {
 const DYNAMO = { course: "dynamodb" as const, forService: "for Amazon DynamoDB", shareTopics: "keys, access patterns and production design", hashtags: "#DynamoDB #AWS #ServerlessCreed" };
 const S3 = { course: "s3" as const, forService: "for Amazon S3", shareTopics: "buckets, uploads, lifecycle, security and events", hashtags: "#AmazonS3 #AWS #ServerlessCreed" };
 
-const IAM = { course: "iam" as const, forService: "for AWS Identity and Access Management (IAM)", shareTopics: "policies, roles, trust, conditions and guardrails", hashtags: "#AWSIAM #AWS #ServerlessCreed" };
+const IAM = { course: "iam" as const, forService: "for AWS Identity and Access Management (IAM)", shareTopics: "IAM policies, roles and trust, cross-account access, OIDC, permissions boundaries and ABAC", hashtags: "#AWSIAM #CloudSecurity #AWS #ServerlessCreed" };
 
 const CDK = { course: "cdk" as const, forService: "for the AWS Cloud Development Kit (AWS CDK)", shareTopics: "constructs, stacks, grants, testing and environments", hashtags: "#AWSCDK #AWS #ServerlessCreed" };
 
@@ -135,7 +135,7 @@ export const TIERS: Record<TierId, Tier> = {
     title: "Serverless Creed Identity and Access Advanced Patterns",
     short: "Identity and Access Advanced Patterns",
     region: "Galar",
-    blurb: "Cross-account trust and external IDs, STS sessions, OIDC federation for CI, permissions boundaries and SCPs, attribute-based access control and a security review.",
+    blurb: "Cross-account trust and external IDs, STS sessions, OIDC for CI, permissions boundaries and SCPs, ABAC and a security review.",
   },
   "iam-practitioner": {
     ...IAM,

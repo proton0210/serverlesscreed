@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://serverlesscreed.com"),
   title: "Learn AWS IAM — Free Interactive Tutorials",
   description:
-    "Learn AWS IAM through 12 Pokémon-themed quests: policy documents, roles and trust, least privilege, evaluation logic, conditions, cross-account access, STS, OIDC, permissions boundaries and ABAC. No signup, AWS account or credentials needed.",
+    "Free hands-on AWS IAM tutorial. Write real IAM policies, trust policies and least-privilege roles; learn cross-account access, OIDC, boundaries and ABAC. No AWS account needed.",
   alternates: { canonical: "/iam" },
 };
 

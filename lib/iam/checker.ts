@@ -56,6 +56,8 @@ function walk(node: unknown, visit: (n: AnyNode) => void): void {
 class Program {
   ast: AnyNode;
   consts = new Map<string, AnyNode>();
+  /** Object-literal keys written twice (the later one silently wins in JavaScript). */
+  duplicateKeys = new Set<string>();
 
   constructor(code: string) {
     this.ast = parse(code, { ecmaVersion: "latest", sourceType: "module" }) as unknown as AnyNode;
@@ -118,6 +120,7 @@ class Program {
         return (node.elements as (AnyNode | null)[]).map((e) => (e ? this.value(e, depth + 1) : undefined));
       case "ObjectExpression": {
         const out: Record<string, Value> = {};
+        const seen = new Set<string>();
         for (const p of node.properties as AnyNode[]) {
           if (p.type === "SpreadElement") {
             const inner = this.value(p.argument as AnyNode, depth + 1);
@@ -128,6 +131,8 @@ class Program {
           const key = p.key as AnyNode;
           const name = p.computed ? this.value(key, depth + 1) : key.type === "Identifier" ? key.name : key.value;
           if (typeof name !== "string" && typeof name !== "number") continue;
+          if (seen.has(String(name))) this.duplicateKeys.add(String(name));
+          seen.add(String(name));
           out[String(name)] = this.value(p.value as AnyNode, depth + 1);
         }
         return out;
@@ -292,7 +297,16 @@ const checks: Record<string, Checker> = {
       { name: "Query", action: "dynamodb:Query", resource: TABLE_ARN },
     ]);
     if (checks.denied.length) return fail(`The policy is well-formed, but ${checks.denied.map(pretty).join("; ")}. Allow dynamodb:GetItem and dynamodb:Query on ${TABLE_ARN}.`);
-    return ok("Policy created. GetItem and Query on alola-pokedex are allowed; nothing else is.", {
+    const excess = probe([policy], [
+      { name: "another table", action: "dynamodb:GetItem", resource: TRAINER_SECRETS },
+      { name: "another account", action: "dynamodb:GetItem", resource: `arn:aws:dynamodb:${REGION}:999988887777:table/alola-pokedex` },
+      { name: "PutItem", action: "dynamodb:PutItem", resource: TABLE_ARN },
+      { name: "DeleteItem", action: "dynamodb:DeleteItem", resource: TABLE_ARN },
+    ]);
+    if (excess.allowed.some((r) => r.name === "another table")) return fail(`The Resource pattern also matches trainer-secrets. Name the one table the readers need: "${TABLE_ARN}".`);
+    if (excess.allowed.some((r) => r.name === "another account")) return fail("The Resource pattern matches tables in other accounts and Regions. Write the full ARN, account ID included.");
+    if (excess.allowed.some((r) => r.name === "PutItem" || r.name === "DeleteItem")) return fail("This policy lets the readers write or delete items too. Reads only: dynamodb:GetItem and dynamodb:Query.");
+    return ok("Policy created. GetItem and Query on alola-pokedex are allowed; writes, deletes and other tables are not.", {
       $metadata: meta(),
       Policy: {
         PolicyName: input.PolicyName,
@@ -327,6 +341,8 @@ const checks: Record<string, Checker> = {
         return fail("An AWS principal is for people and roles in an account. The function is run by the Lambda service, so trust the service principal: { Service: \"lambda.amazonaws.com\" }.");
       if (!listOf(s.Action).some((a) => a.toLowerCase() === "sts:assumerole"))
         return fail(`The only action a trust policy grants is sts:AssumeRole (got ${JSON.stringify(s.Action)}). Permissions for what the role can do go in its own policies, next quest.`);
+      const extra = listOf(s.Action).find((a) => !/^sts:(AssumeRole|TagSession|SetSourceIdentity)$/i.test(a));
+      if (extra) return fail(`"${extra}" does nothing in a trust policy: it only decides who may assume the role. Put the role's permissions in a permissions policy (next quest).`);
     }
     const assume = allowed({ action: "sts:AssumeRole", resource: ROLE_ARN(String(input.RoleName)), principal: "lambda.amazonaws.com" }, [policy]);
     if (!assume) return fail("Lambda still can't assume this role. Allow sts:AssumeRole for Principal { Service: \"lambda.amazonaws.com\" }.");
@@ -400,6 +416,8 @@ const checks: Record<string, Checker> = {
     if (by("DeleteObjectVersion").decision === "allow") return fail("Almost: with versioning on, a delete can also be s3:DeleteObjectVersion. Deny that too.");
     if (by("GetObject").decision !== "allow" || by("PutObject").decision !== "allow") return fail(`Now the function can't do its job: ${r.denied.filter((x) => ["GetObject", "PutObject"].includes(x.name)).map(pretty).join("; ")}. Keep the Allow; add the Deny beside it.`);
     if (by("ListBucket").decision !== "allow") return fail("s3:ListBucket on the bucket ARN itself (no /*) is needed for listings. Keep it allowed.");
+    if (by("DeleteObject").decision !== "explicitDeny")
+      return fail("Deletes are denied only because nothing allows them — that's least privilege, and it's good. This quest is about the other tool: an explicit Deny that still holds if someone widens the Allow to s3:* next year. Add the Deny back, on the object ARN.");
     const bucketDelete = by("DeleteBucket").decision === "allow";
     return ok(`Policy attached. Reads and writes are allowed; deletes hit an explicit deny${bucketDelete ? " — consider denying s3:DeleteBucket as well" : ""}.`, {
       $metadata: meta(),
@@ -426,8 +444,9 @@ const checks: Record<string, Checker> = {
       if (s.Effect === "Allow" && listOf(s.Action).some((a) => /^dynamodb:(Scan|\*)$/i.test(a) || a === "*"))
         return fail("dynamodb:Scan returns every item regardless of dynamodb:LeadingKeys, so a Scan permission leaks every trainer's box. Remove it (Query by partition key instead).");
       for (const [op, block] of Object.entries(s.Condition ?? {})) {
+        if (op.startsWith("Null")) continue;
         if (Object.keys(block).some((k) => k.toLowerCase() === "dynamodb:leadingkeys") && !op.startsWith("ForAllValues:") && !op.startsWith("ForAnyValue:"))
-          return fail(`dynamodb:LeadingKeys is a multivalued key (a BatchGetItem names many keys), so a single-valued "${op}" evaluates to false for every request. Use "ForAllValues:StringEquals".`);
+          return fail(`dynamodb:LeadingKeys is a multivalued key (a BatchGetItem names many keys), so a single-valued "${op}" is false for every request that carries more than one. Use a set operator: "ForAllValues:${op}".`);
       }
     }
     const r = probe([policy], [
@@ -442,11 +461,16 @@ const checks: Record<string, Checker> = {
     if (by("other box").decision === "allow") {
       const hasCond = statements(policy).some((s) => s.Condition);
       return fail(hasCond
-        ? "Hau can still read Lillie's box. The condition must compare dynamodb:LeadingKeys with the caller's own identity: \"${cognito-identity.amazonaws.com:sub}\"."
-        : "Without a Condition, any signed-in trainer can Query any partition key — Hau just read Lillie's box. Add Condition: { \"ForAllValues:StringEquals\": { \"dynamodb:LeadingKeys\": [\"${cognito-identity.amazonaws.com:sub}\"] } }.");
+        ? "Hau can still read Lillie's box. The condition has to compare the partition keys in the request (dynamodb:LeadingKeys) with the caller's own Cognito identity — a policy variable, not a fixed value."
+        : "Without a Condition, any signed-in trainer can Query any partition key — Hau just read Lillie's box. Add a Condition that compares the request's partition keys (dynamodb:LeadingKeys, a multivalued key) with the caller's identity from the request context.");
     }
-    if (by("mixed batch").decision === "allow") return fail("A BatchGetItem that mixes Hau's keys with Lillie's slipped through. ForAllValues requires every key in the request to match.");
-    if (by("Lillie's own box").decision !== "allow") return fail("Hau can read his box, but Lillie can't read hers — the identity is hard-coded. Use the policy variable ${cognito-identity.amazonaws.com:sub} so IAM fills in whoever is calling.");
+    if (by("mixed batch").decision === "allow") return fail("A BatchGetItem that mixes Hau's keys with Lillie's slipped through: ForAnyValue passes as long as one key is his. ForAllValues requires every key in the request to match.");
+    if (by("Lillie's own box").decision !== "allow") {
+      const fixed = JSON.stringify(doc).includes("0e7a1c1e-hau");
+      return fail(fixed
+        ? "Hau can read his box, but Lillie can't read hers — the identity is hard-coded. Use a policy variable so IAM fills in whoever is calling."
+        : "Hau can read his box, but Lillie can't read hers. The variable in the condition isn't this caller's identity: trainers come through Cognito, so the key is cognito-identity.amazonaws.com:sub, not an IAM user name.");
+    }
     if (["own box", "own item", "own write"].some((k) => by(k).decision !== "allow"))
       return fail(`Too tight: ${r.denied.filter((x) => x.name.startsWith("own")).map(pretty).join("; ")}. Trainers need Query, GetItem and UpdateItem on their own partition key.`);
     return ok("Policy attached. Each trainer reads and updates only the items whose partition key is their own identity.", {
@@ -465,10 +489,13 @@ const checks: Record<string, Checker> = {
     if (typeof arn === "string" && arn.startsWith("arn:aws:iam::aws:policy/")) {
       const name = arn.slice("arn:aws:iam::aws:policy/".length);
       if (/Administrator|PowerUser/i.test(name)) return fail(`${name} grants far more than DynamoDB. AWS managed policies are a starting point for exploring, not a policy for a production function.`);
-      return fail(`${name} is an AWS managed policy: it allows every DynamoDB action on every table in every Region, for every customer who attaches it. Create a customer managed policy scoped to alola-pokedex and attach that instead.`);
+      return fail(`${name} is an AWS managed policy, written for every customer at once: it reaches every table in every Region and can't be edited. Create a customer managed policy scoped to alola-pokedex and attach that instead.`);
     }
     const created = p.news("CreatePolicyCommand");
-    if (!created.length) return fail("Create the shared policy first with CreatePolicyCommand({ PolicyName, PolicyDocument }), then attach it by ARN.");
+    if (!created.length) {
+      if (p.news("PutRolePolicyCommand").length) return fail("PutRolePolicy embeds an inline copy in one role — the thing that drifted six times. Create one customer managed policy with CreatePolicyCommand and attach it by ARN.");
+      return fail("Create the shared policy first with CreatePolicyCommand({ PolicyName, PolicyDocument }), then attach it by ARN.");
+    }
     const cp = created[created.length - 1][0];
     if (!isObj(cp)) return fail("Pass CreatePolicyCommand an object literal.");
     const n = needName(cp, "PolicyName", 128);
@@ -511,14 +538,21 @@ const checks: Record<string, Checker> = {
     if (isResult(read)) return read;
     const { doc, policy } = read;
     const everyone = statements(policy).some((s) => s.Effect === "Allow" && (s.Principal === "*" || (isObj(s.Principal) && ([] as Value[]).concat(s.Principal.AWS as Value).includes("*"))));
-    if (everyone) return fail("Principal \"*\" with sts:AssumeRole makes this role assumable from any AWS account — IAM Access Analyzer would flag it as public. Name the Aether account: { AWS: \"arn:aws:iam::444455556666:root\" }.");
+    if (everyone) return fail("Principal \"*\" with sts:AssumeRole makes this role assumable from any AWS account — IAM Access Analyzer would flag it as public. Name Aether's account (or its PokedexIngest role) as the Principal.");
+    for (const s of statements(policy)) {
+      for (const [op, block] of Object.entries(s.Condition ?? {})) {
+        const ext = Object.entries(block).find(([k]) => k.toLowerCase() === "sts:externalid");
+        if (ext && (ext[1].some((v) => v.includes("*") || v.includes("?")) || /Like/.test(op)))
+          return fail("A pattern as the external ID defeats the point: another of Aether's customers could pick an ID that matches it. Compare the exact value with StringEquals.");
+      }
+    }
     const role = ROLE_ARN("AetherResearchRole");
     const aether = `arn:aws:iam::${AETHER}:role/PokedexIngest`;
     const stranger = "arn:aws:iam::999988887777:role/PokedexIngest";
     const r = probe([policy], [
       { name: "Aether with ID", action: "sts:AssumeRole", resource: role, principal: aether, context: { "sts:ExternalId": "aether-pokedex-2026" } },
       { name: "Aether without ID", action: "sts:AssumeRole", resource: role, principal: aether, context: {} },
-      { name: "Aether wrong ID", action: "sts:AssumeRole", resource: role, principal: aether, context: { "sts:ExternalId": "some-other-lab" } },
+      { name: "Aether wrong ID", action: "sts:AssumeRole", resource: role, principal: aether, context: { "sts:ExternalId": "aether-pokedex-2025" } },
       { name: "stranger", action: "sts:AssumeRole", resource: role, principal: stranger, context: { "sts:ExternalId": "aether-pokedex-2026" } },
     ]);
     const by = (name: string) => r.results.find((x) => x.name === name)!;
@@ -530,7 +564,7 @@ const checks: Record<string, Checker> = {
         : "AccessDenied: User: arn:aws:iam::444455556666:role/PokedexIngest is not authorized to perform: sts:AssumeRole on resource: " + role + ". Trust Aether's account in the Principal.", "AccessDenied");
     }
     if (by("Aether without ID").decision === "allow" || by("Aether wrong ID").decision === "allow")
-      return fail("Confused deputy: Aether's ingest tool serves many labs. Without an external ID, a rival lab could ask Aether to pull *your* table. Add Condition: { StringEquals: { \"sts:ExternalId\": \"aether-pokedex-2026\" } }.");
+      return fail("Confused deputy: Aether's ingest tool serves many labs, so a rival lab could ask Aether to pull *your* table. Make the trust conditional on the external ID you agreed (the STS condition key for it is sts:ExternalId).");
     return ok("Trust updated. Aether's account can assume the role only when it presents the external ID; nobody else can.", {
       $metadata: meta(),
       accessCheck: r.results.map((x) => `${x.name}: ${x.decision === "allow" ? "Allowed" : "AccessDenied"}`),
@@ -547,8 +581,8 @@ const checks: Record<string, Checker> = {
     const sn = input.RoleSessionName;
     if (typeof sn !== "string" || !sn) return fail("ValidationError: RoleSessionName is required. It shows up in CloudTrail as arn:aws:sts::…:assumed-role/PokedexAuditRole/<name>, so make it identify the job.", "ValidationError");
     if (sn.length < 2 || sn.length > 64 || !/^[\w+=,.@-]+$/.test(sn)) return fail(`ValidationError: RoleSessionName "${sn}" must be 2–64 characters of letters, numbers and _+=,.@-.`, "ValidationError");
-    const d = input.DurationSeconds;
-    if (d === undefined) return fail("Without DurationSeconds the session lasts one hour — fine here, but say so explicitly: DurationSeconds: 3600.");
+    const d = input.DurationSeconds === undefined ? 3600 : input.DurationSeconds;
+    const defaulted = input.DurationSeconds === undefined;
     if (typeof d !== "number") return fail("DurationSeconds is a number of seconds.");
     if (d < 900) return fail("ValidationError: DurationSeconds must be at least 900 seconds (15 minutes).", "ValidationError");
     if (d > 43200) return fail("ValidationError: DurationSeconds can never exceed 43200 seconds (12 hours), whatever the role allows.", "ValidationError");
@@ -565,13 +599,15 @@ const checks: Record<string, Checker> = {
     ]);
     const by = (name: string) => r.results.find((x) => x.name === name)!;
     if (by("PutItem").decision === "allow" || by("DeleteItem").decision === "allow") return fail("The session policy still allows writes. A session policy can only narrow the role's permissions — list the read actions only.");
-    if (by("Scan").decision !== "allow" || by("Query").decision !== "allow") return fail("The audit needs dynamodb:Scan and dynamodb:Query on the table; the session policy denies one of them.");
+    if (by("Scan").decision !== "allow" || by("Query").decision !== "allow") {
+      if (!statements(policy).some((s) => s.Effect === "Allow")) return fail("A session policy with only Deny statements allows nothing: the session gets the intersection of the role's permissions and the session policy, and an empty allow-set is empty. Allow dynamodb:Scan and dynamodb:Query on the table.");
+      return fail("The audit needs dynamodb:Scan and dynamodb:Query on the table; the session policy denies one of them.");
+    }
     const expires = new Date(Date.UTC(2026, 9, 15, 9, 0, 0) + d * 1000).toISOString();
-    return ok(`Session issued for ${d / 60} minutes, read-only. Both the role's policies and the session policy must allow a call for it to succeed.`, {
+    return ok(`Session issued for ${d / 60} minutes${defaulted ? " (the default when DurationSeconds is omitted)" : ""}, read-only. Both the role's policies and the session policy must allow a call for it to succeed.`, {
       $metadata: meta(),
       Credentials: { AccessKeyId: "ASIAIOSFODNN7EXAMPLE", SecretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", SessionToken: "FwoGZXIvYXdzEBYaD…EXAMPLE", Expiration: expires },
       AssumedRoleUser: { AssumedRoleId: "AROA3XFRBF535EXAMPLE:" + sn, Arn: `arn:aws:sts::${ACCOUNT}:assumed-role/PokedexAuditRole/${sn}` },
-      SessionTokenUtilization: 12,
       accessCheck: r.results.map(pretty),
     });
   },
@@ -585,6 +621,8 @@ const checks: Record<string, Checker> = {
     const read = readPolicy(input.AssumeRolePolicyDocument, "trust", "AssumeRolePolicyDocument", "trust policy");
     if (isResult(read)) return read;
     const { policy } = read;
+    const dup = [...p.duplicateKeys].find((k) => /^(ForAllValues:|ForAnyValue:)?(String|Arn|Bool|Null)/.test(k));
+    if (dup) return fail(`The Condition object has two "${dup}" keys. In a JavaScript object literal the second silently replaces the first, so one of your checks vanished before IAM ever saw it. Put both condition keys inside one "${dup}" block, or use a different operator for the second.`);
     const allows = statements(policy).filter((s) => s.Effect === "Allow");
     if (!allows.some((s) => isObj(s.Principal) && s.Principal.Federated !== undefined)) return fail("GitHub is an identity provider, not an AWS account. Trust it with Principal { Federated: \"" + OIDC_PROVIDER_ARN + "\" }.");
     if (!allows.some((s) => listOf(s.Action).some((a) => a.toLowerCase() === "sts:assumerolewithwebidentity")))
@@ -601,12 +639,16 @@ const checks: Record<string, Checker> = {
       { name: "main branch", action: "sts:AssumeRoleWithWebIdentity", resource: role, principal: OIDC_PROVIDER_ARN, context: tok(GITHUB_SUB) },
       { name: "feature branch", action: "sts:AssumeRoleWithWebIdentity", resource: role, principal: OIDC_PROVIDER_ARN, context: tok("repo:alola-pokedex/backend:ref:refs/heads/feature/new-sprites") },
       { name: "pull request", action: "sts:AssumeRoleWithWebIdentity", resource: role, principal: OIDC_PROVIDER_ARN, context: tok("repo:alola-pokedex/backend:pull_request") },
+      { name: "environment", action: "sts:AssumeRoleWithWebIdentity", resource: role, principal: OIDC_PROVIDER_ARN, context: tok("repo:alola-pokedex/backend:environment:production") },
       { name: "other repo", action: "sts:AssumeRoleWithWebIdentity", resource: role, principal: OIDC_PROVIDER_ARN, context: tok("repo:team-rocket/backend:ref:refs/heads/main") },
       { name: "other audience", action: "sts:AssumeRoleWithWebIdentity", resource: role, principal: OIDC_PROVIDER_ARN, context: tok(GITHUB_SUB, "https://github.com/team-rocket") },
     ]);
     const by = (name: string) => r.results.find((x) => x.name === name)!;
-    if (by("main branch").decision !== "allow") return fail("Your own deploys would fail: a token for repo:alola-pokedex/backend:ref:refs/heads/main with aud sts.amazonaws.com must be allowed. Check the condition keys (token.actions.githubusercontent.com:sub / :aud) and values.");
-    if (by("other repo").decision === "allow") return fail("Any GitHub repository in the world can assume this role: the aud condition only proves the token was minted for AWS. Add StringLike { \"token.actions.githubusercontent.com:sub\": \"repo:alola-pokedex/backend:ref:refs/heads/main\" }.");
+    if (by("main branch").decision !== "allow") {
+      if (by("environment").decision === "allow") return fail("Pinning to a GitHub environment is a good production pattern — but this workflow deploys on pushes to main and uses no environment, so its token's sub is repo:alola-pokedex/backend:ref:refs/heads/main. Match that.");
+      return fail("Your own deploys would fail: a token for repo:alola-pokedex/backend on the main branch, with aud sts.amazonaws.com, must be allowed. Check the condition keys (token.actions.githubusercontent.com:sub / :aud) and the sub format: repo:<owner>/<repo>:ref:refs/heads/<branch>.");
+    }
+    if (by("other repo").decision === "allow") return fail("Any GitHub repository in the world can assume this role: the aud condition only proves the token was minted for AWS. Add a condition on the token's sub claim (token.actions.githubusercontent.com:sub) that names your repository and branch.");
     if (by("other audience").decision === "allow") return fail("Keep the audience check: StringEquals { \"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\" } stops tokens minted for other services.");
     const branchPinned = by("feature branch").decision !== "allow" && by("pull request").decision !== "allow";
     return ok(`Role ${input.RoleName} created. Only workflows from alola-pokedex/backend${branchPinned ? " on main" : ""} can deploy — with a token that lives for minutes, not a key that lives for years.`, {
@@ -640,14 +682,19 @@ const checks: Record<string, Checker> = {
     ]);
     const by = (name: string) => r.results.find((x) => x.name === name)!;
     if (by("admin role").decision === "allow") return fail("Resource is too broad: developers could overwrite roles outside their prefix. Scope Resource to \"" + ROLE_ARN("pokedex-*") + "\".");
-    if (by("create without boundary").decision === "allow") return fail("Privilege escalation: a developer can create a role with AdministratorAccess and pass it to a Lambda. Allow iam:CreateRole only when the request sets the boundary: Condition { StringEquals: { \"iam:PermissionsBoundary\": \"" + BOUNDARY_ARN + "\" } }.");
+    if (by("create without boundary").decision === "allow") return fail("Privilege escalation: a developer can create a role with AdministratorAccess and pass it to a Lambda. Allow iam:CreateRole (and the policy-attaching actions) only when the request sets the team boundary — IAM exposes the boundary ARN of such requests as the condition key iam:PermissionsBoundary.");
     if (statements(policy).some((s) => s.Effect === "Allow" && listOf(s.Action).some((a) => a.toLowerCase() === "iam:deleterolepermissionsboundary")))
       return fail("iam:DeleteRolePermissionsBoundary is allowed — a developer could create a bounded role and then remove the boundary. Don't grant it (or deny it explicitly).");
     if (by("create with other boundary").decision === "allow") return fail("The condition must name the team boundary exactly: \"" + BOUNDARY_ARN + "\". Any other managed policy as a boundary could be one the developer wrote.");
     if (by("remove boundary").decision === "allow") return fail("iam:DeleteRolePermissionsBoundary is allowed — a developer could create a bounded role and then remove the boundary. Don't grant it (or deny it explicitly).");
     if (by("create with boundary").decision !== "allow" || by("put policy with boundary").decision !== "allow" || by("attach with boundary").decision !== "allow")
       return fail(`Too tight: ${r.denied.filter((x) => x.name.endsWith("with boundary")).map((x) => x.name).join(", ")} must be allowed, or developers can't create their roles at all.`);
-    if (by("pass role").decision !== "allow") return fail("Developers also need iam:PassRole on pokedex-* roles to hand a role to a Lambda function.");
+    if (by("pass role").decision !== "allow") {
+      const passCond = statements(policy).some((s) => s.Effect === "Allow" && listOf(s.Action).some((a) => a.toLowerCase() === "iam:passrole") && s.Condition);
+      return fail(passCond
+        ? "iam:PassRole can't carry the iam:PermissionsBoundary condition: a PassRole request has no boundary in its context, so the condition never matches and developers can't attach their roles to anything. Keep the boundary condition on CreateRole/PutRolePolicy/AttachRolePolicy and leave PassRole unconditional (scoped to pokedex-*)."
+        : "Developers also need iam:PassRole on pokedex-* roles to hand a role to a Lambda function.");
+    }
     return ok("Policy attached. Developers can create and configure pokedex-* roles, but only with the team boundary set — and never remove it.", {
       $metadata: meta(),
       accessCheck: r.results.map((x) => `${x.name}: ${x.decision === "allow" ? "Allowed" : "Denied"}`),
@@ -668,34 +715,68 @@ const checks: Record<string, Checker> = {
     for (const s of statements(policy)) {
       for (const block of Object.values(s.Condition ?? {})) {
         for (const [k, v] of Object.entries(block)) {
-          if (k.toLowerCase() === "aws:resourcetag/region" && v.some((x) => /^[a-z]+$/i.test(x)))
-            return fail(`This works for one team only — the region "${v[0]}" is hard-coded. Replace it with the policy variable \${aws:PrincipalTag/region} so the same policy serves every team.`);
+          if (k.toLowerCase() === "aws:resourcetag/team" && v.some((x) => /^[a-z]+$/i.test(x)))
+            return fail(`This works for one team only — "${v[0]}" is hard-coded. Compare the table's tag with the caller's own team tag instead, through a policy variable.`);
         }
       }
     }
     const table = (region: string) => `arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/${region}-pokedex`;
-    const ctx = (principal: string, resource: string) => ({ "aws:PrincipalTag/region": principal, "aws:ResourceTag/region": resource });
+    const ctx = (principal: string, resource: string) => ({ "aws:PrincipalTag/team": principal, "aws:ResourceTag/team": resource });
     const r = probe([policy], [
       { name: "Alola team → Alola table", action: "dynamodb:Query", resource: table("alola"), context: ctx("alola", "alola") },
       { name: "Galar team → Galar table", action: "dynamodb:Query", resource: table("galar"), context: ctx("galar", "galar") },
       { name: "Alola team → Galar table", action: "dynamodb:Query", resource: table("galar"), context: ctx("alola", "galar") },
       { name: "Galar team → Alola table", action: "dynamodb:PutItem", resource: table("alola"), context: ctx("galar", "alola") },
-      { name: "untagged table", action: "dynamodb:Query", resource: table("paldea"), context: { "aws:PrincipalTag/region": "alola" } },
+      { name: "untagged table", action: "dynamodb:Query", resource: table("paldea"), context: { "aws:PrincipalTag/team": "alola" } },
     ]);
     const by = (name: string) => r.results.find((x) => x.name === name)!;
     if (by("Alola team → Galar table").decision === "allow" || by("Galar team → Alola table").decision === "allow")
-      return fail("A team can still read another region's table. Compare the resource tag with the caller's tag: \"aws:ResourceTag/region\": \"${aws:PrincipalTag/region}\".");
-    if (by("Alola team → Alola table").decision !== "allow") return fail("The Alola team can't reach its own table. Check the condition key (aws:ResourceTag/region) and the role's tag name.");
+      return fail("A team can still read another team's table. The condition must compare the resource's team tag (aws:ResourceTag/team) with the caller's team tag (aws:PrincipalTag/team, as a policy variable).");
+    if (by("Alola team → Alola table").decision !== "allow") return fail("The Alola team can't reach its own table. Check the condition key (aws:ResourceTag/team) and the tag name (team).");
     if (by("Galar team → Galar table").decision !== "allow") {
       const hard = JSON.stringify(doc).includes('"alola"');
       return fail(hard
-        ? "This works for Alola only — the region is hard-coded. Replace \"alola\" with the policy variable ${aws:PrincipalTag/region} so the same policy serves every team."
-        : "The Galar team can't reach the galar-pokedex table. The condition should hold whenever the table's region tag equals the caller's region tag.");
+        ? "This works for Alola only — the team is hard-coded. Replace \"alola\" with a policy variable that reads the caller's own team tag."
+        : "The Galar team can't reach the galar-pokedex table. The condition should hold whenever the table's team tag equals the caller's team tag.");
     }
-    if (by("untagged table").decision === "allow") return fail("An untagged table is readable by everyone. With StringEquals, a missing aws:ResourceTag/region should fail the condition — don't use …IfExists here.");
-    return ok("Policy attached. Each team reaches exactly the tables tagged with its own region, with no per-team policies.", {
+    if (by("untagged table").decision === "allow") return fail("An untagged table is readable by everyone. With StringEquals, a missing aws:ResourceTag/team should fail the condition — don't use …IfExists here.");
+    return ok("Policy attached. Each team reaches exactly the tables tagged with its own team, with no per-team policies.", {
       $metadata: meta(),
       accessCheck: r.results.map((x) => `${x.name}: ${x.decision === "allow" ? "Allowed" : "Denied"}`),
+    });
+  },
+
+  // Quest 12 — unused-access findings, and retire the leftover user.
+  "quest-12": (p) => {
+    const input = single(p, "CreateAnalyzerCommand");
+    if (isResult(input)) return input;
+    const name = input.analyzerName;
+    if (typeof name !== "string" || !/^[A-Za-z][A-Za-z0-9_.-]{0,254}$/.test(name)) return fail("ValidationException: analyzerName must start with a letter and use letters, numbers, _ . or - only.", "ValidationException");
+    const type = input.type;
+    if (type === "ACCOUNT" || type === "ORGANIZATION") return fail(`type "${type}" creates an external-access analyzer — it reports resources shared outside the account, and one already exists. Unused permissions need an unused-access analyzer.`);
+    if (type === "ORGANIZATION_UNUSED_ACCESS") return fail("ORGANIZATION_UNUSED_ACCESS runs from the organisation's delegated administrator account. For this one account, use ACCOUNT_UNUSED_ACCESS.");
+    if (type !== "ACCOUNT_UNUSED_ACCESS") return fail(`ValidationException: "${String(type === UNKNOWN ? "…" : type)}" is not an analyzer type (ACCOUNT, ORGANIZATION, ACCOUNT_UNUSED_ACCESS, ORGANIZATION_UNUSED_ACCESS).`, "ValidationException");
+    const cfg = isObj(input.configuration) && isObj(input.configuration.unusedAccess) ? input.configuration.unusedAccess : undefined;
+    const age = cfg?.unusedAccessAge;
+    if (age !== undefined && (typeof age !== "number" || !Number.isInteger(age) || age < 1 || age > 365)) return fail("ValidationException: unusedAccessAge must be a whole number of days from 1 to 365.", "ValidationException");
+    const window = typeof age === "number" ? age : 90;
+    const keys = p.news("DeleteAccessKeyCommand").map((a) => a[0]).filter(isObj);
+    const users = p.news("DeleteUserCommand").map((a) => a[0]).filter(isObj);
+    if (!keys.length && !users.length) return fail("The analyzer is set up, but pokedex-api and its key are still there. Delete the access key (DeleteAccessKeyCommand) and then the user (DeleteUserCommand).");
+    if (!keys.length) return fail("DeleteConflict: Cannot delete entity, must delete access keys first. Delete AKIAIOSFODNN7EXAMPLE with DeleteAccessKeyCommand before the user.", "DeleteConflict");
+    const key = keys[keys.length - 1];
+    if (key.UserName !== "pokedex-api") return fail(`NoSuchEntity: The user with name ${String(key.UserName === UNKNOWN ? "…" : key.UserName)} cannot be found. The leftover user is "pokedex-api".`, "NoSuchEntity");
+    if (key.AccessKeyId !== "AKIAIOSFODNN7EXAMPLE") return fail(`NoSuchEntity: The Access Key with id ${String(key.AccessKeyId === UNKNOWN ? "…" : key.AccessKeyId)} cannot be found. The unused key is AKIAIOSFODNN7EXAMPLE.`, "NoSuchEntity");
+    if (!users.length) return fail("The key is gone, but the user remains and someone can create a new key for it. Delete the user too: DeleteUserCommand({ UserName: \"pokedex-api\" }).");
+    if (users[users.length - 1].UserName !== "pokedex-api") return fail("NoSuchEntity: delete the user named \"pokedex-api\".", "NoSuchEntity");
+    return ok(`Review closed. Unused-access findings will list any role, key, password or permission unused for ${window} days; pokedex-api and its key no longer exist.`, {
+      $metadata: meta(),
+      analyzer: { arn: `arn:aws:access-analyzer:${REGION}:${ACCOUNT}:analyzer/${name}`, type: "ACCOUNT_UNUSED_ACCESS", unusedAccessAge: window },
+      deleted: { AccessKeyId: "AKIAIOSFODNN7EXAMPLE", UserName: "pokedex-api" },
+      firstFindings: [
+        { resource: ROLE_ARN("PokedexImportRole"), findingType: "UnusedIAMRole", lastUsed: "never" },
+        { resource: ROLE_ARN("PokedexApiRole"), findingType: "UnusedPermission", unused: ["dynamodb:BatchWriteItem"] },
+      ],
     });
   },
 };

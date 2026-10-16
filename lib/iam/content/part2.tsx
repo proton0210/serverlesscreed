@@ -112,10 +112,10 @@ await client.send(
     quiz: {
       prompt: <>What does the <code>sts:ExternalId</code> condition protect against?</>,
       options: [
-        "A) Credentials in transit — it encrypts the AssumeRole call",
-        "B) The confused deputy: a third party that assumes roles for many customers must present the ID you agreed on, so another of its customers can't point it at your role",
-        "C) Typos in the account ID — STS checks the external ID against the account",
-        "D) Nothing on its own; STS requires one for every cross-account call",
+        "A) A third party being tricked into using your role for one of its other customers",
+        "B) Credentials being read in transit between the two accounts",
+        "C) A typo in the trusted account ID — STS checks the external ID against it",
+        "D) Nothing on its own; STS requires one on every cross-account AssumeRole call anyway",
       ],
       answer: <>The external ID ties the role to one customer record on the third party&apos;s side. Someone else using the same third party can&apos;t supply your ID, so the trust policy&apos;s condition fails for them.</>,
     },
@@ -217,8 +217,8 @@ const { Credentials, AssumedRoleUser } = await sts.send(
       options: [
         "A) A 2-hour session — 7200 is within the role's maximum",
         "B) A 4-hour session — STS rounds up to the role's maximum",
-        "C) ValidationError — role chaining limits the session to one hour regardless of MaxSessionDuration",
-        "D) A 1-hour session, issued silently",
+        "C) A ValidationError — role chaining caps the session at one hour",
+        "D) A 1-hour session, issued silently in place of the 2 hours asked for",
       ],
       answer: <>Assuming a role from a role session is role chaining, and chained sessions are capped at one hour. Asking for more than 3,600 seconds fails with a <code>ValidationError</code>; ask for 3,600 or less.</>,
     },
@@ -331,10 +331,10 @@ steps:
     quiz: {
       prompt: <>A deploy role&apos;s trust policy checks only that <code>token.actions.githubusercontent.com:aud</code> equals <code>sts.amazonaws.com</code>. Who can assume it?</>,
       options: [
-        "A) Only workflows in your repository, because the provider is in your account",
-        "B) Only repositories in your GitHub organisation",
-        "C) Any GitHub Actions workflow in any repository on GitHub — the aud claim only proves the token was minted for AWS",
-        "D) Nobody, until a sub condition is added",
+        "A) Any GitHub Actions workflow, in any repository on GitHub",
+        "B) Only workflows in your repository, since the provider lives in your account",
+        "C) Only repositories owned by your GitHub organisation",
+        "D) Nobody, until a sub condition is added to the trust policy",
       ],
       answer: <>Every GitHub-issued token carries the same issuer and, by default, the same audience. Without a <code>sub</code> condition, nothing in the trust policy mentions your repository, so any workflow anywhere can present a valid token.</>,
     },
@@ -346,7 +346,7 @@ steps:
       <>
         Developers on the Pokédex team want to create the execution roles for their own functions without filing a ticket. Give them <code>iam:CreateRole</code> and{" "}
         <code>iam:AttachRolePolicy</code> and they can — including a role with <code>AdministratorAccess</code> that their Lambda then runs as. Delegating IAM safely needs a ceiling.
-        AWS has two: <strong>permissions boundaries</strong> inside an account and <strong>SCPs</strong> across an organisation.
+        AWS has three: <strong>permissions boundaries</strong> inside an account, and <strong>SCPs</strong> and <strong>RCPs</strong> across an organisation.
       </>
     ),
     keyTakeaways: [
@@ -438,10 +438,10 @@ steps:
     quiz: {
       prompt: <>A role has a permissions boundary that allows <code>s3:*</code> and an identity policy that allows <code>dynamodb:*</code>. What can the role do?</>,
       options: [
-        "A) Both S3 and DynamoDB — the boundary adds permissions",
-        "B) Nothing — effective permissions are the intersection of the two, and it's empty",
-        "C) Only S3 — the boundary takes precedence",
-        "D) Only DynamoDB — the identity policy takes precedence",
+        "A) Both S3 and DynamoDB — the boundary adds S3 to what the identity policy grants",
+        "B) Only DynamoDB — identity policies take precedence over boundaries",
+        "C) Only S3 — the boundary takes precedence over identity policies",
+        "D) Nothing — the intersection of the two sets of permissions is empty",
       ],
       answer: <>A boundary never grants; it caps. An action must be allowed by both the identity policy and the boundary. S3 isn&apos;t in the identity policy, DynamoDB isn&apos;t in the boundary, so every request is implicitly denied.</>,
     },
@@ -451,13 +451,13 @@ steps:
   "quest-11": {
     intro: (
       <>
-        Alola, Galar, Paldea: each regional team gets its own <code>&lt;region&gt;-pokedex</code> table, and a new region launches every few months. Writing a policy per team means a
-        new policy, a new review and a new role every launch. With <strong>attribute-based access control</strong> you write one policy that reads a tag on the caller and a tag on
-        the table, and lets them in when the tags agree.
+        Alola, Galar, Paldea: each regional team gets its own <code>&lt;team&gt;-pokedex</code> table, and a new team launches every few months. Writing a policy per team means a
+        new policy, a new review and a new role every launch. With <strong>attribute-based access control</strong> you write one policy that reads a <code>team</code> tag on the
+        caller and a <code>team</code> tag on the table, and lets them in when the tags agree.
       </>
     ),
     keyTakeaways: [
-      <><code>aws:ResourceTag/&lt;key&gt;</code> is a tag on the resource; <code>aws:PrincipalTag/&lt;key&gt;</code> a tag on the caller (or their session). Compare them in a condition.</>,
+      <><code>aws:ResourceTag/&lt;key&gt;</code> is a tag on the resource; <code>aws:PrincipalTag/&lt;key&gt;</code> a tag on the caller (or their session). Compare the two in a condition.</>,
       <>ABAC scales: new teams and tables need tags, not policies. RBAC with a role per team needs a new role and policy every time.</>,
       <>Tags are now access control, so guard who can set them: <code>aws:RequestTag</code> and <code>aws:TagKeys</code> conditions on tagging actions.</>,
     ],
@@ -466,8 +466,8 @@ steps:
         title: h(FiTag, "One policy, every team"),
         paragraphs: [
           <>
-            Each team member&apos;s session carries <code>region=galar</code> (a tag on their role, or a session tag passed when they federate in). Each table carries{" "}
-            <code>region=galar</code>. The policy allows an action when the two match — written with a policy variable on the right-hand side, so IAM compares the request&apos;s
+            Each team member&apos;s session carries <code>team=galar</code> (a tag on their role, or a session tag passed when they federate in). Each table carries{" "}
+            <code>team=galar</code>. The policy allows an action when the two match — written with a policy variable on the right-hand side, so IAM compares the request&apos;s
             own values.
           </>,
         ],
@@ -483,7 +483,7 @@ steps:
       "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"],
       "Resource": "arn:aws:dynamodb:ap-south-1:111122223333:table/*",
       "Condition": {
-        "StringEquals": { "aws:ResourceTag/region": "\${aws:PrincipalTag/region}" }
+        "StringEquals": { "aws:ResourceTag/team": "\${aws:PrincipalTag/team}" }
       }
     }
   ]
@@ -493,12 +493,12 @@ steps:
         table: {
           headers: ["Caller tag", "Table tag", "Decision"],
           rows: [
-            ["region=alola", "region=alola", "Allowed"],
-            ["region=galar", "region=alola", "Denied — the strings differ"],
-            ["region=alola", "(no tag)", "Denied — a missing key fails StringEquals"],
-            ["(no tag)", "region=alola", "Denied — the variable has no value, so nothing matches"],
+            ["team=alola", "team=alola", "Allowed"],
+            ["team=galar", "team=alola", "Denied — the strings differ"],
+            ["team=alola", "(no tag)", "Denied — a missing key fails StringEquals"],
+            ["(no tag)", "team=alola", "Denied — the variable has no value, so nothing matches"],
           ],
-          caption: "A new Paldea team needs a role tagged region=paldea and tables tagged the same. The policy doesn't change.",
+          caption: "A new Paldea team needs a role tagged team=paldea and tables tagged the same. The policy doesn't change.",
         },
       },
       {
@@ -513,7 +513,7 @@ steps:
         bullets: [
           <>ABAC needs services that support <code>aws:ResourceTag</code> for the actions you use. Most do; the Service Authorization Reference lists the condition keys per action.</>,
           <>Session tags let federated users carry attributes from your identity provider (department, cost centre) straight into the condition context.</>,
-          <>Tag keys and values are case-sensitive in conditions. Pick a convention (<code>region</code>, lowercase values) and enforce it.</>,
+          <><code>StringEquals</code> compares tag values exactly, so <code>Galar</code> and <code>galar</code> are different teams. Pick a convention (lowercase values) and enforce it when tags are set.</>,
         ],
       },
       {
@@ -521,20 +521,20 @@ steps:
         paragraphs: [
           <>
             Once tags grant access, changing a tag is changing a permission. Someone who can run <code>dynamodb:TagResource</code> on any table can re-tag Galar&apos;s table as
-            Alola&apos;s. Limit tagging actions with <code>aws:RequestTag/region</code> (the value being set) and <code>aws:TagKeys</code> (which keys the request touches), and
-            allow changing the <code>region</code> tag only to the caller&apos;s own region — or to nobody but administrators.
+            Alola&apos;s. Limit tagging actions with <code>aws:RequestTag/team</code> (the value being set) and <code>aws:TagKeys</code> (which keys the request touches), and
+            allow changing the <code>team</code> tag only to the caller&apos;s own team — or to nobody but administrators.
           </>,
         ],
         codeSnippets: [
           json(
-            "Only tag resources with your own region",
+            "Only tag resources with your own team",
             `{
   "Effect": "Allow",
   "Action": ["dynamodb:TagResource", "dynamodb:CreateTable"],
   "Resource": "arn:aws:dynamodb:ap-south-1:111122223333:table/*",
   "Condition": {
-    "StringEquals": { "aws:RequestTag/region": "\${aws:PrincipalTag/region}" },
-    "ForAllValues:StringEquals": { "aws:TagKeys": ["region"] }
+    "StringEquals": { "aws:RequestTag/team": "\${aws:PrincipalTag/team}" },
+    "ForAllValues:StringEquals": { "aws:TagKeys": ["team"] }
   }
 }`
           ),
@@ -542,14 +542,14 @@ steps:
       },
     ],
     quiz: {
-      prompt: <>The ABAC condition is <code>&quot;aws:ResourceTag/region&quot;: &quot;$&#123;aws:PrincipalTag/region&#125;&quot;</code>. A new table is created without a <code>region</code> tag. Who can read it?</>,
+      prompt: <>The ABAC condition is <code>&quot;aws:ResourceTag/team&quot;: &quot;$&#123;aws:PrincipalTag/team&#125;&quot;</code>. A new table is created without a <code>team</code> tag. Who can read it?</>,
       options: [
-        "A) Everyone — an untagged resource matches any value",
-        "B) Nobody through this policy — the resource tag key is missing, so StringEquals fails for every caller",
-        "C) Only the Alola team, the first region",
-        "D) Only callers whose own region tag is also missing",
+        "A) Only callers whose own tag is also missing — two missing values are equal",
+        "B) Everyone — an untagged resource matches any value in a condition",
+        "C) Nobody through this policy — the missing resource tag fails StringEquals",
+        "D) Only the team that created the table, through the aws:PrincipalArn default",
       ],
-      answer: <>A condition on a key that isn&apos;t in the request context is false (unless you use an <code>…IfExists</code> operator). With no <code>region</code> tag on the table, the statement never applies, and the table is readable only through some other policy.</>,
+      answer: <>A condition on a key that isn&apos;t in the request context is false (unless you use an <code>…IfExists</code> operator). With no <code>team</code> tag on the table, the statement never applies, and the table is readable only through some other policy.</>,
     },
   },
 
@@ -617,16 +617,16 @@ steps:
           <><strong>GuardDuty</strong> flags credential use that doesn&apos;t fit — an EC2 role&apos;s credentials suddenly used from outside AWS, say.</>,
           <>Prefer <strong>Regional STS endpoints</strong> and <code>AssumeRole</code> session names that identify the job. When a token leaks, the trail should tell you whose it was in one query.</>,
         ],
-        callout: <>Security reviews aren&apos;t a launch task. Unused-access findings and the credential report are weekly reading; the Champion just made sure someone reads them.</>,
+        callout: <>Security reviews aren&apos;t a launch task. Unused-access findings and the credential report are weekly reading; the Champion just made sure someone reads them. Your turn below sets the first one up — and retires the user you replaced with a role back in Quest 2.</>,
       },
     ],
     quiz: {
       prompt: <>Six engineers need console and CLI access to the Pokédex organisation&apos;s three accounts. What does AWS recommend?</>,
       options: [
-        "A) One IAM user per engineer per account, with access keys for the CLI",
-        "B) IAM Identity Center with permission sets: one sign-in, MFA, temporary credentials in every account",
-        "C) Share the root user of each account among the team",
-        "D) One IAM user per engineer in the management account, with cross-account access keys",
+        "A) One IAM user per engineer in each account, with MFA and rotated access keys",
+        "B) IAM Identity Center with permission sets, giving one sign-in with MFA to every account",
+        "C) One IAM user per engineer in the management account, assuming roles in the other two",
+        "D) A shared break-glass user in each account, with its password rotated monthly",
       ],
       answer: <>Human access should be federated and temporary. IAM Identity Center (or SAML federation) issues role sessions in each account from one identity with MFA; no long-term keys exist to leak or rotate.</>,
     },

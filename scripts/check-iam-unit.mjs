@@ -90,6 +90,9 @@ expect("q1 resource * rejected", run("quest-1", swap("quest-1", `"${TABLE_ARN}"`
 expect("q1 policy document as object", run("quest-1", swap("quest-1", "JSON.stringify(policy)", "policy")).message.includes("JSON.stringify"), true);
 expect("q1 single action string passes", run("quest-1", swap("quest-1", '["dynamodb:GetItem", "dynamodb:Query"]', '["dynamodb:GetItem", "dynamodb:Query", "dynamodb:BatchGetItem"]')).success, true);
 expect("q1 only GetItem is too tight", run("quest-1", swap("quest-1", '["dynamodb:GetItem", "dynamodb:Query"]', '"dynamodb:GetItem"')).success, false);
+expect("q1 wildcard table pattern rejected", run("quest-1", swap("quest-1", `"${TABLE_ARN}"`, '"arn:aws:dynamodb:*:*:table/*"')).success, false);
+expect("q1 *Item rejected", run("quest-1", swap("quest-1", '"dynamodb:GetItem", "dynamodb:Query"', '"dynamodb:*Item", "dynamodb:Query"')).message.includes("write"), true);
+expect("q2 extra action in trust policy", run("quest-2", swap("quest-2", 'Action: "sts:AssumeRole"', 'Action: ["sts:AssumeRole", "dynamodb:GetItem"]')).message.includes("does nothing"), true);
 
 expect("q2 principal *", run("quest-2", swap("quest-2", '{ Service: "lambda.amazonaws.com" }', '"*"')).success, false);
 expect("q2 AWS principal", run("quest-2", swap("quest-2", '{ Service: "lambda.amazonaws.com" }', '{ AWS: "arn:aws:iam::111122223333:root" }')).success, false);
@@ -110,13 +113,16 @@ expect("q4 deny on bucket ARN only", run("quest-4", swap("quest-4", "Resource: `
 expect("q4 deny only DeleteObject", run("quest-4", swap("quest-4", '["s3:DeleteObject", "s3:DeleteObjectVersion"]', '"s3:DeleteObject"')).message.includes("DeleteObjectVersion"), true);
 expect("q4 removing the allow is too tight", run("quest-4", swap("quest-4", 'Action: "s3:*"', 'Action: "s3:GetObject"')).success, false);
 expect("q4 deny wildcard passes", run("quest-4", swap("quest-4", '["s3:DeleteObject", "s3:DeleteObjectVersion"]', '"s3:Delete*"')).success, true);
-expect("q4 no deny but scoped allow passes", run("quest-4", swap("quest-4", 'Action: "s3:*"', 'Action: ["s3:GetObject", "s3:PutObject", "s3:ListBucket"]').replace(/\{\n\s+Sid: "NeverDelete"[\s\S]*?\},\n/, "")).success, true);
+expect("q4 no deny but scoped allow is sent back to the concept", run("quest-4", swap("quest-4", 'Action: "s3:*"', 'Action: ["s3:GetObject", "s3:PutObject", "s3:ListBucket"]').replace(/\{\n\s+Sid: "NeverDelete"[\s\S]*?\},\n/, "")).message.includes("Add the Deny back"), true);
 
 expect("q5 StringEquals without ForAllValues", run("quest-5", swap("quest-5", '"ForAllValues:StringEquals"', '"StringEquals"')).message.includes("ForAllValues"), true);
 expect("q5 wrong variable", run("quest-5", swap("quest-5", "${cognito-identity.amazonaws.com:sub}", "${aws:username}")).success, false);
 expect("q5 hard-coded id", run("quest-5", swap("quest-5", "${cognito-identity.amazonaws.com:sub}", "ap-south-1:0e7a1c1e-hau")).success, false);
 expect("q5 Scan leaks", run("quest-5", swap("quest-5", '"dynamodb:UpdateItem"]', '"dynamodb:UpdateItem", "dynamodb:Scan"]')).message.includes("Scan"), true);
 expect("q5 old version", run("quest-5", swap("quest-5", '"2012-10-17"', '"2008-10-17"')).error, "MalformedPolicyDocument");
+expect("q5 ForAnyValue lets a mixed batch through", run("quest-5", swap("quest-5", '"ForAllValues:StringEquals"', '"ForAnyValue:StringEquals"')).message.includes("mixes"), true);
+expect("q5 Null guard is accepted", run("quest-5", swap("quest-5", "Condition: {", 'Condition: {\n        Null: { "dynamodb:LeadingKeys": "false" },')).success, true);
+expect("q5 wrong variable is diagnosed as wrong variable", run("quest-5", swap("quest-5", "${cognito-identity.amazonaws.com:sub}", "${aws:username}")).message.includes("not an IAM user name"), true);
 
 expect("q6 AWS managed", run("quest-6", iamExercises["quest-6"].problemCode).message.includes("AWS managed"), true);
 expect("q6 AdministratorAccess", run("quest-6", swap("quest-6", "arn:aws:iam::111122223333:policy/PokedexTableReadWrite", "arn:aws:iam::aws:policy/AdministratorAccess")).success, false);
@@ -130,6 +136,8 @@ expect("q7 wrong account", run("quest-7", swap("quest-7", "444455556666", "99998
 expect("q7 wrong account id → AccessDenied", run("quest-7", swap("quest-7", '"arn:aws:iam::444455556666:root"', '"arn:aws:iam::444455556666:user/ingest"')).error, "AccessDenied");
 expect("q7 condition keys are case-insensitive", run("quest-7", swap("quest-7", '"sts:ExternalId"', '"sts:externalid"')).success, true);
 expect("q7 wrong key", run("quest-7", swap("quest-7", '"sts:ExternalId"', '"aws:ExternalId"')).success, false);
+expect("q7 wildcard external id", run("quest-7", swap("quest-7", 'StringEquals: { "sts:ExternalId": "aether-pokedex-2026" }', 'StringLike: { "sts:ExternalId": "aether-*" }')).message.includes("pattern"), true);
+expect("q7 specific role principal passes", run("quest-7", swap("quest-7", '"arn:aws:iam::444455556666:root"', '"arn:aws:iam::444455556666:role/PokedexIngest"')).success, true);
 expect("q7 bare account id passes", run("quest-7", swap("quest-7", '"arn:aws:iam::444455556666:root"', '"444455556666"')).success, true);
 expect("q7 CreateRole variant passes", run("quest-7", swap("quest-7", "UpdateAssumeRolePolicyCommand({\n      RoleName: \"AetherResearchRole\",\n      PolicyDocument:", "CreateRoleCommand({\n      RoleName: \"AetherResearchRole\",\n      AssumeRolePolicyDocument:").replace("UpdateAssumeRolePolicyCommand }", "CreateRoleCommand }")).success, true);
 
@@ -140,9 +148,13 @@ expect("q8 no session policy", run("quest-8", swap("quest-8", "Policy: JSON.stri
 expect("q8 session policy allows writes", run("quest-8", swap("quest-8", '["dynamodb:Scan", "dynamodb:Query"]', '"dynamodb:*"')).success, false);
 expect("q8 bad session name", run("quest-8", swap("quest-8", '"nightly-audit"', '"nightly audit"')).error, "ValidationError");
 expect("q8 15 minutes passes", run("quest-8", swap("quest-8", "DurationSeconds: 3600", "DurationSeconds: 900")).success, true);
+expect("q8 omitted duration passes with a note", run("quest-8", swap("quest-8", "DurationSeconds: 3600,", "")).message.includes("default"), true);
+expect("q8 deny-only session policy explained", run("quest-8", swap("quest-8", 'Effect: "Allow",\n      Action: ["dynamodb:Scan", "dynamodb:Query"]', 'Effect: "Deny",\n      Action: ["dynamodb:PutItem", "dynamodb:DeleteItem"]')).message.includes("only Deny"), true);
 
 expect("q9 no sub condition", run("quest-9", iamExercises["quest-9"].problemCode).message.includes("Any GitHub repository"), true);
-expect("q9 StringEquals with wildcard", run("quest-9", swap("quest-9", "StringLike: {\n          \"token.actions.githubusercontent.com:sub\": \"repo:alola-pokedex/backend:ref:refs/heads/main\"", "StringEquals: {\n          \"token.actions.githubusercontent.com:sub\": \"repo:alola-pokedex/backend:*\"")).message.includes("StringLike"), true);
+expect("q9 duplicate StringEquals key is caught", run("quest-9", swap("quest-9", "StringLike: {\n          \"token.actions.githubusercontent.com:sub\": \"repo:alola-pokedex/backend:ref:refs/heads/main\"", "StringEquals: {\n          \"token.actions.githubusercontent.com:sub\": \"repo:alola-pokedex/backend:*\"")).message.includes("silently replaces"), true);
+expect("q9 StringEquals with wildcard", run("quest-9", swap("quest-9", '"token.actions.githubusercontent.com:aud": "sts.amazonaws.com",', '"token.actions.githubusercontent.com:aud": "sts.amazonaws.com", "token.actions.githubusercontent.com:sub": "repo:alola-pokedex/backend:*",').replace(/StringLike: \{[\s\S]*?\},\n/, "")).message.includes("StringLike"), true);
+expect("q9 environment pin gets a specific message", run("quest-9", swap("quest-9", "ref:refs/heads/main", "environment:production")).message.includes("GitHub environment"), true);
 expect("q9 sts:AssumeRole", run("quest-9", swap("quest-9", "sts:AssumeRoleWithWebIdentity", "sts:AssumeRole")).success, false);
 expect("q9 no aud check", run("quest-9", swap("quest-9", 'StringEquals: {\n          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",\n        },', "")).message.includes("audience"), true);
 expect("q9 wrong repo", run("quest-9", swap("quest-9", "repo:alola-pokedex/backend:ref:refs/heads/main", "repo:alola-pokedex/frontend:ref:refs/heads/main")).success, false);
@@ -154,17 +166,23 @@ expect("q10 keeps DeleteRolePermissionsBoundary", run("quest-10", swap("quest-10
 expect("q10 wrong boundary", run("quest-10", swap("quest-10", "PokedexDeveloperBoundary", "PokedexBoundary")).success, false);
 expect("q10 resource *", run("quest-10", swap("quest-10", 'Resource: teamRoles,\n      Condition', 'Resource: "*",\n      Condition')).success, false);
 expect("q10 no PassRole", run("quest-10", swap("quest-10", 'Action: "iam:PassRole"', 'Action: "iam:GetRole"')).message.includes("PassRole"), true);
+expect("q10 condition on PassRole explained", run("quest-10", swap("quest-10", 'Action: "iam:PassRole",\n      Resource: teamRoles,', 'Action: "iam:PassRole",\n      Resource: teamRoles,\n      Condition: { StringEquals: { "iam:PermissionsBoundary": boundaryArn } },')).message.includes("no boundary in its context"), true);
 expect("q10 explicit deny of boundary removal passes", run("quest-10", sol("quest-10").replace("  ],\n};", `    { Effect: "Deny", Action: "iam:DeleteRolePermissionsBoundary", Resource: "*" },\n  ],\n};`)).success, true);
 expect("boundary arn exported", BOUNDARY_ARN.endsWith("PokedexDeveloperBoundary"), true);
 
 expect("q11 hard-coded", run("quest-11", iamExercises["quest-11"].problemCode).message.includes("hard-coded"), true);
-expect("q11 wrong key", run("quest-11", swap("quest-11", "aws:ResourceTag/region", "aws:RequestTag/region")).success, false);
+expect("q11 wrong key", run("quest-11", swap("quest-11", "aws:ResourceTag/team", "aws:RequestTag/team")).success, false);
 expect("q11 IfExists leaks untagged", run("quest-11", swap("quest-11", "StringEquals:", "StringEqualsIfExists:")).message.includes("untagged"), true);
 expect("q11 old version", run("quest-11", swap("quest-11", '"2012-10-17"', '"2008-10-17"')).error, "MalformedPolicyDocument");
 
 expect("syntax errors fail", run("quest-1", "const x = ;").success, false);
 expect("unknown quest", run("quest-99", "x").success, false);
-expect("quest-12 has no checker", run("quest-12", "x").success, false);
+expect("q12 wrong analyzer type", run("quest-12", iamExercises["quest-12"].problemCode).message.includes("external-access"), true);
+expect("q12 user before key → DeleteConflict", run("quest-12", swap("quest-12", '  await iam.send(new DeleteAccessKeyCommand({ UserName: "pokedex-api", AccessKeyId: "AKIAIOSFODNN7EXAMPLE" }));\n', "")).error, "DeleteConflict");
+expect("q12 key only", run("quest-12", swap("quest-12", '  await iam.send(new DeleteUserCommand({ UserName: "pokedex-api" }));\n', "")).message.includes("user remains"), true);
+expect("q12 bad age", run("quest-12", swap("quest-12", "unusedAccessAge: 90", "unusedAccessAge: 400")).error, "ValidationException");
+expect("q12 no configuration defaults to 90", run("quest-12", swap("quest-12", "      configuration: { unusedAccess: { unusedAccessAge: 90 } },\n", "")).message.includes("90 days"), true);
+expect("q12 org analyzer", run("quest-12", swap("quest-12", '"ACCOUNT_UNUSED_ACCESS"', '"ORGANIZATION_UNUSED_ACCESS"')).success, false);
 const t0 = Date.now();
 run("quest-1", "const x = " + "(".repeat(2000) + "1" + ")".repeat(2000) + ";");
 run("quest-1", 'const policy = { Version: "2012-10-17", Statement: [' + '{ Effect: "Allow", Action: "*", Resource: "*" },'.repeat(3000) + "] };");

@@ -12,7 +12,7 @@ You're welcome to fork and learn from this code. If you deploy your own copy pub
 
 ## Third-party marks
 
-Amazon Web Services, AWS, Amazon DynamoDB, Amazon S3, AWS CDK and related marks are trademarks of Amazon.com, Inc. or its affiliates. Course and certificate names follow the AWS Trademark Guidelines ("[our name] for [AWS mark]"). AWS Architecture Icons, if present in `public/aws-icons/`, are used under AWS's terms for those icons.
+Amazon Web Services, AWS, Amazon DynamoDB, Amazon S3, AWS CDK, AWS Identity and Access Management (IAM) and related marks are trademarks of Amazon.com, Inc. or its affiliates. Course and certificate names follow the AWS Trademark Guidelines ("[our name] for [AWS mark]"). AWS Architecture Icons, if present in `public/aws-icons/`, are used under AWS's terms for those icons.
 
 Pokémon and Pokémon character names are trademarks of Nintendo, Creatures Inc. and GAME FREAK inc. They are used here for teaching only. This project contains no official Pokémon artwork, and contributions must not add any.
 

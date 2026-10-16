@@ -28,7 +28,7 @@ const COURSE_COPY: Record<string, { eyebrow: string; path: string; pair?: string
   dynamodb: { eyebrow: "Amazon DynamoDB", path: "Keys → transactions → production", pair: "Tables" },
   s3: { eyebrow: "Amazon S3", path: "Buckets → presigned URLs → events", pair: "Buckets" },
   cdk: { eyebrow: "AWS CDK", path: "Constructs → grants → tested stacks" },
-  iam: { eyebrow: "AWS IAM", path: "Policies → roles → guardrails" },
+  iam: { eyebrow: "AWS IAM", path: "Policies → roles → boundaries & ABAC" },
 };
 
 const PRODUCTS = [
@@ -282,7 +282,7 @@ export default function Home() {
           <p className="mt-4 text-lg leading-relaxed text-[var(--sc-ink-2)]">Every quest is a small Pokédex problem with one AWS concept at its heart. A Data Critter guides you through it.</p>
           <ol className="mt-9 grid gap-6">
             {[
-              [<path key="b" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5zM4 5.5v16" />, "Learn by watching it happen", "Animated scenes show each request travel to its partition or prefix — and what breaks without the right pattern."],
+              [<path key="b" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5zM4 5.5v16" />, "Learn by watching it happen", "Animated scenes and explorers show each request travel to its partition, prefix or policy decision — and what breaks without the right pattern."],
               [<path key="c" d="M8 7l-5 5 5 5M16 7l5 5-5 5" />, "Practice with real code", "Write AWS SDK v3 code, or AWS CDK in TypeScript or Python. A simulator checks it and answers the way the real service or tool would."],
               [
                 <g key="t">
@@ -437,7 +437,7 @@ export default function Home() {
                   <p className="mx-6 flex items-start gap-3 rounded-2xl bg-[var(--sc-paper)] px-4 py-3.5 text-sm text-[var(--sc-ink-2)] sm:mx-8">
                     <Icon d={shield} className="mt-0.5 h-[18px] w-[18px] text-[var(--sc-accent)]" />
                     <span>
-                      Certificates: <b className="text-[var(--sc-ink)]">{courseTiers.map((t) => t.short.replace(/^(NoSQL|Object Storage|Infrastructure as Code) (?=Advanced|Production|Practitioner)/, "")).join(" · ")}</b>
+                      Certificates: <b className="text-[var(--sc-ink)]">{courseTiers.map((t) => t.short.replace(/^(NoSQL|Object Storage|Infrastructure as Code|Identity and Access) (?=Advanced|Production|Practitioner)/, "")).join(" · ")}</b>
                     </span>
                   </p>
                   <div className="mt-auto flex flex-wrap items-center gap-3 p-6 sm:px-8 sm:pb-8">
@@ -486,7 +486,7 @@ export default function Home() {
                   <th className="px-4 py-3">Tier</th>
                   {courses.map(({ course }) => (
                     <th key={course.id} className="px-4 py-3">
-                      {COURSE_COPY[course.id].eyebrow.replace("Amazon ", "")}
+                      {COURSE_COPY[course.id].eyebrow.replace(/^(Amazon|AWS) /, "")}
                     </th>
                   ))}
                 </tr>

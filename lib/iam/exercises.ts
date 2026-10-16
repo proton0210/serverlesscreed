@@ -21,7 +21,7 @@ const TABLE = "arn:aws:dynamodb:ap-south-1:111122223333:table/alola-pokedex";
 export const iamExercises: Record<string, IamExercise> = {
   "quest-1": {
     brief:
-      "The Pokédex readers need a policy that lets them fetch and query the `alola-pokedex` table. This document is missing its `Version`, names an action without its service, and points at a table name instead of an ARN — IAM rejects all three. Fix the document so it is well-formed and grants only reads on that one table.",
+      "The Pokédex readers need a policy that lets them fetch and query the `alola-pokedex` table. This document names an action without its service and points at a table name instead of an ARN — IAM rejects both — and it has no `Version`, which IAM quietly misreads. Fix the document so it is well-formed and grants only reads on that one table.",
     goal: "A valid policy: `Version: \"2012-10-17\"`, `dynamodb:GetItem` and `dynamodb:Query`, on the table's ARN.",
     problemCode: `${header("CreatePolicyCommand")}
 const policy = {
@@ -232,8 +232,8 @@ async function lockMediaRole() {
 
   "quest-5": {
     brief:
-      "Trainers sign in through Amazon Cognito and the mobile app assumes `TrainerAppRole`. Every trainer's box lives in the same table, keyed by their Cognito identity. Right now any trainer can `Query` any partition key — Hau just read Lillie's box. Add a condition so each trainer can only touch items whose partition key is their own identity.",
-    goal: "Add `Condition: { \"ForAllValues:StringEquals\": { \"dynamodb:LeadingKeys\": [\"${cognito-identity.amazonaws.com:sub}\"] } }`.",
+      "Trainers sign in through Amazon Cognito and the mobile app assumes `TrainerAppRole`. Every trainer's box lives in the same table, keyed by their Cognito identity. The app loads a box in batches. Right now any trainer can `Query` any partition key — Hau just read Lillie's box. Add a condition so each trainer can only touch items whose partition key is their own identity.",
+    goal: "Hau can read and update his own items; a request for Lillie's key from Hau's session is denied; a batch that mixes the two is denied.",
     problemCode: `${header("PutRolePolicyCommand")}
 const policy = {
   Version: "2012-10-17",
@@ -241,7 +241,7 @@ const policy = {
     {
       Sid: "OwnBoxOnly",
       Effect: "Allow",
-      Action: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem"],
+      Action: ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:UpdateItem"],
       Resource: "${TABLE}",
       // ⬇️ No condition: every trainer can read every box.
 
@@ -265,7 +265,7 @@ const policy = {
     {
       Sid: "OwnBoxOnly",
       Effect: "Allow",
-      Action: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem"],
+      Action: ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:UpdateItem"],
       Resource: "${TABLE}",
       Condition: {
         "ForAllValues:StringEquals": {
@@ -336,8 +336,8 @@ async function shareTablePolicy() {
 
   "quest-7": {
     brief:
-      "The Aether Foundation (account `444455556666`) runs an ingest tool that pulls Pokédex data from many labs. It assumes `AetherResearchRole` in your account. The trust policy below lets anyone assume it — and even once it names Aether, any lab could ask Aether's tool to read your table. Trust Aether's account only, and require the external ID you agreed on: `aether-pokedex-2026`.",
-    goal: "`Principal: { AWS: \"arn:aws:iam::444455556666:root\" }` plus `Condition: { StringEquals: { \"sts:ExternalId\": \"aether-pokedex-2026\" } }`.",
+      "The Aether Foundation (account `444455556666`) runs an ingest tool, under its `PokedexIngest` role, that pulls Pokédex data from many labs. It assumes `AetherResearchRole` in your account. The trust policy below lets anyone assume it — and even once it names Aether, any lab could ask Aether's tool to read your table. Trust Aether's account (or that role) only, and require the external ID you agreed on: `aether-pokedex-2026`.",
+    goal: "Aether's `PokedexIngest` role can assume the role only when it presents `aether-pokedex-2026`; any other account, and Aether without the ID, gets AccessDenied.",
     problemCode: `${header("UpdateAssumeRolePolicyCommand")}
 const trustPolicy = {
   Version: "2012-10-17",
@@ -390,7 +390,7 @@ async function trustAether() {
 
   "quest-8": {
     brief:
-      "A nightly audit job assumes `PokedexAuditRole` to count entries. The role's maximum session duration is one hour, but this code asks for twelve — STS rejects it. The role can also write, which the audit never needs. Ask for a duration the role allows, and pass a session policy that leaves only reads.",
+      "A nightly audit job assumes `PokedexAuditRole` to count entries with a Scan and spot-check a few by Query. The role's maximum session duration is one hour, but this code asks for twelve — STS rejects it. The role can also write, which the audit never needs. Ask for a duration the role allows, and pass a session policy that leaves only reads.",
     goal: "`DurationSeconds: 3600`, a descriptive `RoleSessionName`, and `Policy: JSON.stringify(readOnly)` allowing only `dynamodb:Scan` and `dynamodb:Query`.",
     problemCode: `// @ts-nocheck
 import { STSClient, AssumeRoleCommand } from "@aws-sdk/client-sts";
@@ -442,7 +442,7 @@ async function auditSession() {
   "quest-9": {
     brief:
       "GitHub Actions deploys the Pokédex backend. Instead of an access key in repository secrets, the workflow presents an OIDC token and assumes `PokedexDeployRole`. This trust policy checks the audience but not the subject, so a workflow in *any* GitHub repository can assume the role. Pin it to `alola-pokedex/backend` on `main`.",
-    goal: "Add `StringLike: { \"token.actions.githubusercontent.com:sub\": \"repo:alola-pokedex/backend:ref:refs/heads/main\" }` and keep the `aud` check.",
+    goal: "A token from `alola-pokedex/backend` on `main` is accepted; tokens from any other repository, and tokens minted for another audience, are refused.",
     problemCode: `${header("CreateRoleCommand")}
 const providerArn = "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com";
 
@@ -507,7 +507,7 @@ async function createDeployRole() {
   "quest-10": {
     brief:
       "Developers should create the execution roles for their own `pokedex-*` functions without filing a ticket. This policy lets them — and lets them create a role with `AdministratorAccess` and pass it to a Lambda. Require that every role they create or change carries the team's permissions boundary, and don't let them remove it.",
-    goal: "On `iam:CreateRole`, `iam:PutRolePolicy` and `iam:AttachRolePolicy`, add `Condition: { StringEquals: { \"iam:PermissionsBoundary\": \"arn:aws:iam::111122223333:policy/PokedexDeveloperBoundary\" } }`; drop `iam:DeleteRolePermissionsBoundary`.",
+    goal: "Developers can create and configure `pokedex-*` roles only when the request sets the `PokedexDeveloperBoundary` boundary, can still pass those roles to Lambda, and can never remove the boundary.",
     problemCode: `${header("PutRolePolicyCommand")}
 const boundaryArn = "arn:aws:iam::111122223333:policy/PokedexDeveloperBoundary";
 const teamRoles = "arn:aws:iam::111122223333:role/pokedex-*";
@@ -585,8 +585,8 @@ async function delegateRoleCreation() {
 
   "quest-11": {
     brief:
-      "Every regional team gets its own `<region>-pokedex` table, tagged `region=<name>`, and every team member's role session carries a `region` tag. One policy on the shared `RegionTeamRole` should let each team reach only its own tables. This version hard-codes Alola, so it works for one team and locks out the rest.",
-    goal: "Compare the resource tag with the caller's tag: `\"aws:ResourceTag/region\": \"${aws:PrincipalTag/region}\"`.",
+      "Every regional team gets its own `<team>-pokedex` table, tagged `team=<name>`, and every team member's role session carries a `team` tag. One policy on the shared `RegionTeamRole` should let each team reach only its own tables. This version hard-codes Alola, so it works for one team and locks out the rest.",
+    goal: "The Alola team reaches `alola-pokedex`, the Galar team reaches `galar-pokedex`, neither reaches the other's table, and an untagged table is reachable by nobody — from one statement.",
     problemCode: `${header("PutRolePolicyCommand")}
 const policy = {
   Version: "2012-10-17",
@@ -598,7 +598,7 @@ const policy = {
       Resource: "arn:aws:dynamodb:ap-south-1:111122223333:table/*",
       Condition: {
         // ⬇️ Hard-coded: only the Alola team can use this.
-        StringEquals: { "aws:ResourceTag/region": "alola" },
+        StringEquals: { "aws:ResourceTag/team": "alola" },
       },
     },
   ],
@@ -623,7 +623,7 @@ const policy = {
       Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"],
       Resource: "arn:aws:dynamodb:ap-south-1:111122223333:table/*",
       Condition: {
-        StringEquals: { "aws:ResourceTag/region": "\${aws:PrincipalTag/region}" },
+        StringEquals: { "aws:ResourceTag/team": "\${aws:PrincipalTag/team}" },
       },
     },
   ],
@@ -637,6 +637,50 @@ async function tagBasedAccess() {
       PolicyDocument: JSON.stringify(policy),
     })
   );
+}`,
+  },
+
+  "quest-12": {
+    brief:
+      "The review turned up two leftovers. The `pokedex-api` IAM user from Quest 2 still exists, and its access key `AKIAIOSFODNN7EXAMPLE` hasn't been used since the role took over. And the account has an Access Analyzer watching for external access, but nothing watching for permissions nobody uses. This code creates the wrong kind of analyzer and leaves the user in place. Set up unused-access findings, then retire the key and the user.",
+    goal: "An analyzer that reports unused access (90-day window), the old access key deleted, and the `pokedex-api` user gone.",
+    problemCode: `// @ts-nocheck
+import { AccessAnalyzerClient, CreateAnalyzerCommand } from "@aws-sdk/client-accessanalyzer";
+import { IAMClient, DeleteAccessKeyCommand, DeleteUserCommand } from "@aws-sdk/client-iam";
+
+const analyzer = new AccessAnalyzerClient({ region: "ap-south-1" });
+const iam = new IAMClient({ region: "ap-south-1" });
+
+async function closeTheReview() {
+  await analyzer.send(
+    new CreateAnalyzerCommand({
+      analyzerName: "pokedex-unused-access",
+      // ⬇️ "ACCOUNT" finds resources shared outside the account — the analyzer that already exists.
+      type: "ACCOUNT",
+    })
+  );
+
+  // ⬇️ Retire the pokedex-api user: its key first, then the user.
+
+}`,
+    solutionCode: `// @ts-nocheck
+import { AccessAnalyzerClient, CreateAnalyzerCommand } from "@aws-sdk/client-accessanalyzer";
+import { IAMClient, DeleteAccessKeyCommand, DeleteUserCommand } from "@aws-sdk/client-iam";
+
+const analyzer = new AccessAnalyzerClient({ region: "ap-south-1" });
+const iam = new IAMClient({ region: "ap-south-1" });
+
+async function closeTheReview() {
+  await analyzer.send(
+    new CreateAnalyzerCommand({
+      analyzerName: "pokedex-unused-access",
+      type: "ACCOUNT_UNUSED_ACCESS",
+      configuration: { unusedAccess: { unusedAccessAge: 90 } },
+    })
+  );
+
+  await iam.send(new DeleteAccessKeyCommand({ UserName: "pokedex-api", AccessKeyId: "AKIAIOSFODNN7EXAMPLE" }));
+  await iam.send(new DeleteUserCommand({ UserName: "pokedex-api" }));
 }`,
   },
 };

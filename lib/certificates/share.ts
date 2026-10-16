@@ -27,7 +27,7 @@ export const linkedInShareUrl = (id: string) =>
 
 export function shareText(tier: TierId, quests: number) {
   const t = TIERS[tier];
-  return `I just earned the ${t.title} certificate (${t.forService}) from Serverless Creed — ${quests} hands-on quests on ${t.shareTopics}. ${t.hashtags}`;
+  return `I just earned the ${t.title} certificate, ${t.forService}, from Serverless Creed — ${quests} hands-on quests on ${t.shareTopics}. ${t.hashtags}`;
 }
 
 export const xShareUrl = (id: string, tier: TierId, quests: number) =>
