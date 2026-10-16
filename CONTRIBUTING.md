@@ -36,7 +36,7 @@ Every course runs on one shared learning engine. A course provides a `CourseConf
 
 **Learner code is never executed.** It is parsed (acorn for SDK code, the TypeScript parser or a Python-subset parser for CDK). The checker evaluates the literal arguments and replies with what the real service would return, including its real error codes. Keep it that way. A PR that runs submitted code (`eval`, `Function`, `vm`, a child process) will not be merged.
 
-Architecture notes: [shared engine and S3](docs/s3-course.md), [DynamoDB scenes](docs/dynamodb-scenes.md), [CDK checker](docs/cdk-course.md), [certificates](docs/certificates.md).
+Architecture notes: [shared engine and S3](docs/s3-course.md), [DynamoDB scenes](docs/dynamodb-scenes.md), [CDK checker](docs/cdk-course.md), [IAM policy evaluator](docs/iam-course.md), [certificates](docs/certificates.md).
 
 ## Adding a quest
 
@@ -60,6 +60,16 @@ Read **[docs/authoring/writing-a-quest.md](docs/authoring/writing-a-quest.md)** 
 3. Add a rule in `lib/cdk/checker.ts`. If you need a construct that isn't modelled, add it to `lib/cdk/model.ts` and `lib/cdk/catalog.ts`.
 4. Add the quiz answer to `CDK_QUIZ_ANSWERS` in `lib/certificates/quiz-answers.ts`.
 5. Add regression cases to `scripts/check-cdk-unit.mjs`.
+
+### Learn IAM (`/iam`)
+
+1. Add the quest to `lib/iam/quests.ts` and pick its guide in `lib/iam/course.ts` (`GUIDES`).
+2. Write the lesson and quiz in `lib/iam/content/part*.tsx`.
+3. Practice: add a task to `lib/iam/exercises.ts` and a rule to `checks` in `lib/iam/checker.ts`. Rules validate the policy documents with `lib/iam/policy.ts` and run test requests through its evaluator — add the requests that must be allowed *and* the ones that must be denied.
+4. Add the quiz answer to `IAM_QUIZ_ANSWERS` in `lib/certificates/quiz-answers.ts`.
+5. Add regression cases to `scripts/check-iam-unit.mjs` and update the counts in `scripts/check-iam.mjs`.
+
+`checker.ts`, `policy.ts` and `exercises.ts` must stay free of `@/` imports and JSX, because the tests import them directly (and the decision explorer runs `policy.ts` in the browser).
 
 ### Learn DynamoDB (`/dynamodb`)
 

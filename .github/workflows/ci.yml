@@ -42,6 +42,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run test:dynamodb:sdk
       - run: npm run test:cdk:unit
+      - run: npm run test:iam:unit
 
   build:
     name: Build
@@ -70,7 +71,7 @@ jobs:
       fail-fast: false
       matrix:
         # One fresh server per suite: the certificate endpoint is rate-limited per IP.
-        suite: [test:dynamodb, test:s3, test:cdk]
+        suite: [test:dynamodb, test:s3, test:cdk, test:iam]
     env:
       CERT_STORE: file
       CERT_STAMP_SECRET: ci-only-not-a-real-secret-0123456789

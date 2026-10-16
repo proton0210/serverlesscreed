@@ -2,11 +2,13 @@ import type { CourseConfig, CourseId, QuestMeta } from "./types";
 import { dynamodbCourse } from "@/lib/dynamodb/course";
 import { s3Course } from "@/lib/s3/course";
 import { cdkCourse } from "@/lib/cdk/course";
+import { iamCourse } from "@/lib/iam/course";
 
 export const COURSES: Record<CourseId, CourseConfig> = {
   dynamodb: dynamodbCourse,
   s3: s3Course,
   cdk: cdkCourse,
+  iam: iamCourse,
 };
 
 export const availableIn = (course: CourseConfig) => course.quests.filter((q) => q.status === "available");

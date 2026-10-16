@@ -11,7 +11,9 @@
     "test:dynamodb:sdk": "node scripts/check-dynamodb-sdk.mjs",
     "test:s3": "node scripts/check-s3.mjs",
     "test:cdk:unit": "node --no-warnings --experimental-strip-types scripts/check-cdk-unit.mjs",
-    "test:cdk": "node --no-warnings --experimental-strip-types scripts/check-cdk.mjs"
+    "test:cdk": "node --no-warnings --experimental-strip-types scripts/check-cdk.mjs",
+    "test:iam:unit": "node --no-warnings --experimental-strip-types scripts/check-iam-unit.mjs",
+    "test:iam": "node --no-warnings --experimental-strip-types scripts/check-iam.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.0.18",

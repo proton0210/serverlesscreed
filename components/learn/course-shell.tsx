@@ -7,7 +7,7 @@ import { LearningProgress } from "./learning-progress";
 import { AnalyticsScript } from "./analytics-script";
 import { Logo } from "@/components/brand/logo";
 
-/** Header, progress menu and footer shared by every course (/dynamodb, /s3, /cdk). */
+/** Header, progress menu and footer shared by every course (/dynamodb, /s3, /cdk, /iam). */
 export function CourseShell({ courseId, children }: { courseId: CourseId; children: React.ReactNode }) {
   const course = COURSES[courseId];
   return (

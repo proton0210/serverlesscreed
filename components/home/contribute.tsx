@@ -23,7 +23,7 @@ const PATHS = [
   {
     tag: "Medium",
     title: "Add a quest",
-    body: "Write a new quest for DynamoDB, S3 or CDK: the lesson, a practice task and the rule that checks it. Agree the idea in an issue first.",
+    body: "Write a new quest for DynamoDB, S3, CDK or IAM: the lesson, a practice task and the rule that checks it. Agree the idea in an issue first.",
     cta: "Propose a quest",
     href: REPO_LINKS.questProposal,
   },

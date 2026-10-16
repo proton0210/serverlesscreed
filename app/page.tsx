@@ -16,18 +16,19 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://serverlesscreed.com"),
   title: { absolute: "Serverless Creed — Learn AWS by doing. Then do it faster." },
   description:
-    "Free, hands-on courses for Amazon DynamoDB, Amazon S3 and the AWS CDK: write real AWS SDK v3 and CDK code (TypeScript or Python) against a simulated service and earn a verifiable certificate. Then work faster with Tables and Buckets, desktop clients for the same services.",
+    "Free, hands-on courses for Amazon DynamoDB, Amazon S3, the AWS CDK and AWS IAM: write real AWS SDK v3 and CDK code (TypeScript or Python) against a simulated service and earn a verifiable certificate. Then work faster with Tables and Buckets, desktop clients for the same services.",
   alternates: { canonical: "/" },
 };
 
 const FOUNDER_EMAIL = "vidit@serverlesscreed.com";
-const COURSE_LIST: CourseConfig[] = [COURSES.dynamodb, COURSES.s3, COURSES.cdk];
+const COURSE_LIST: CourseConfig[] = [COURSES.dynamodb, COURSES.s3, COURSES.cdk, COURSES.iam];
 const CRITTER_TYPES = ["Fire", "Water", "Grass", "Electric", "Psychic", "Normal", "Rock", "Flying"];
 
 const COURSE_COPY: Record<string, { eyebrow: string; path: string; pair?: string }> = {
   dynamodb: { eyebrow: "Amazon DynamoDB", path: "Keys → transactions → production", pair: "Tables" },
   s3: { eyebrow: "Amazon S3", path: "Buckets → presigned URLs → events", pair: "Buckets" },
   cdk: { eyebrow: "AWS CDK", path: "Constructs → grants → tested stacks" },
+  iam: { eyebrow: "AWS IAM", path: "Policies → roles → guardrails" },
 };
 
 const PRODUCTS = [
@@ -191,7 +192,7 @@ export default function Home() {
               <span className="text-[var(--sc-accent)]">Then do it faster.</span>
             </h1>
             <p className="sc-rise mt-7 max-w-[560px] text-[17px] leading-relaxed text-[var(--sc-ink-2)] sm:text-xl sm:leading-[1.6]" style={delay(0.18)}>
-              Hands-on courses for Amazon DynamoDB, Amazon S3 and the AWS CDK. Write real SDK and CDK code (TypeScript or Python) against a simulated service, watch every request play out, and earn a certificate anyone can verify.
+              Hands-on courses for Amazon DynamoDB, Amazon S3, the AWS CDK and AWS IAM. Write real SDK and CDK code (TypeScript or Python) against a simulated service, watch every request play out, and earn a certificate anyone can verify.
             </p>
             <div className="sc-rise mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row" style={delay(0.28)}>
               <a href="#courses" className={`${btnDark} h-14 px-7 text-base shadow-[0_2px_4px_rgba(22,20,15,.06),0_18px_36px_-14px_rgba(22,20,15,.45)]`}>
@@ -667,7 +668,7 @@ export default function Home() {
               <p className="mt-4 max-w-[320px] text-[15px] leading-relaxed text-[#b9b4a8]">Learn AWS by doing. Then do it faster.</p>
             </div>
             {[
-              ["Learn", [["Learn DynamoDB", "/dynamodb"], ["Learn S3", "/s3"], ["Learn CDK", "/cdk"], ["Certificates", "#certificates"]]],
+              ["Learn", [["Learn DynamoDB", "/dynamodb"], ["Learn S3", "/s3"], ["Learn CDK", "/cdk"], ["Learn IAM", "/iam"], ["Certificates", "#certificates"]]],
               ["Tools", [["Tables for DynamoDB", "https://tables.serverlesscreed.com/"], ["Buckets for S3", "https://buckets.serverlesscreed.com/"]]],
               ["Company", [["Contribute a course", "#contribute"], ["GitHub", REPO_URL], ["Contact the founder", `mailto:${FOUNDER_EMAIL}`]]],
             ].map(([heading, links]) => (
@@ -690,7 +691,7 @@ export default function Home() {
           <div className="mt-14 flex flex-col gap-3 border-t border-[#2e2a23] pt-6 text-[13px] text-[#8a8478] md:flex-row md:justify-between md:gap-10">
             <p>© {new Date().getFullYear()} Serverless Creed</p>
             <p className="max-w-[760px] md:text-right">
-              Amazon S3, Amazon DynamoDB and AWS CDK are trademarks or service names of Amazon.com, Inc. Pokémon names are used for teaching only. Serverless Creed is not affiliated with AWS, Nintendo, Creatures or GAME FREAK.
+              Amazon S3, Amazon DynamoDB, AWS CDK and AWS Identity and Access Management (IAM) are trademarks or service names of Amazon.com, Inc. Pokémon names are used for teaching only. Serverless Creed is not affiliated with AWS, Nintendo, Creatures or GAME FREAK.
             </p>
           </div>
         </div>

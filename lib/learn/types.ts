@@ -63,7 +63,7 @@ export type Region = {
   ink: string;
 };
 
-export type CourseId = "dynamodb" | "s3" | "cdk";
+export type CourseId = "dynamodb" | "s3" | "cdk" | "iam";
 
 /** Everything the shared learning engine needs to know about one course. */
 export type CourseConfig = {
