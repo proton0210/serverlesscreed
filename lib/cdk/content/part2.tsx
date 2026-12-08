@@ -248,6 +248,32 @@ api = apigw.RestApi(self, "PokedexApi",
           </>,
         ],
         callout: <>REST APIs are one of several choices. HTTP APIs (<code>aws-apigatewayv2</code>) are cheaper and simpler when you don&apos;t need API keys, usage plans or request validation, and Function URLs skip API Gateway entirely.</>,
+        codeSnippets: [
+          dual(
+            "The same route as an HTTP API",
+            `import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
+import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+
+const http = new apigwv2.HttpApi(this, "PokedexHttpApi");
+http.addRoutes({
+  path: "/pokemon/{number}",
+  methods: [apigwv2.HttpMethod.GET],
+  integration: new HttpLambdaIntegration("Lookup", lookupFn),
+});`,
+            `from aws_cdk import aws_apigatewayv2 as apigwv2
+from aws_cdk.aws_apigatewayv2_integrations import HttpLambdaIntegration
+
+http = apigwv2.HttpApi(self, "PokedexHttpApi")
+http.add_routes(
+    path="/pokemon/{number}",
+    methods=[apigwv2.HttpMethod.GET],
+    integration=HttpLambdaIntegration("Lookup", lookup_fn),
+)`
+          ),
+        ],
+        postTableParagraphs: [
+          <>For a lookup endpoint like this one, with no API keys or usage plans, the HTTP API is the cheaper default. The exercise stays on <code>RestApi</code> so you see every resource it generates.</>,
+        ],
       },
     ],
     quiz: {

@@ -330,6 +330,9 @@ table = dynamodb.Table(self, "PokedexTable",
           <>
             Like buckets, tables default to <code>RETAIN</code>. That is the right default for data you care about. Production keeps it; Quest 9 shows how to choose per environment.
           </>,
+          <>
+            This course uses <code>dynamodb.Table</code> because every prop it teaches is visible on it. In a new project, reach for <code>dynamodb.TableV2</code> instead: it is the construct CDK now recommends, it defaults to on-demand billing (<code>Table</code> defaults to provisioned 5/5), and it models global-table replicas as a prop. The key, index and removal-policy ideas here are identical on both.
+          </>,
         ],
       },
     ],

@@ -318,8 +318,8 @@ SecureBucket(self, "Sprites")`
   "quest-12": {
     intro: (
       <>
-        This final quest is the launch review: you work through the checklist, fix a production stack, and pass one question. The code is written and tested, so the questions left are about safety, change and cost. Before launch, a champion asks the boring, valuable questions: what exactly will change, who is allowed to change it, what can&apos;t be undone, and what will it cost? This
-        quest is a checklist you can reuse on any CDK app.
+        The code is written and tested, so the questions left are about safety, change and cost. Before launch, a champion asks the boring, valuable questions: what exactly will change, who is allowed to change it, what can&apos;t be undone, and what will it cost? This
+        final quest is that checklist, reusable on any CDK app: work through it, fix a production stack, and pass one question.
       </>
     ),
     keyTakeaways: [
@@ -373,7 +373,7 @@ SecureBucket(self, "Sprites")`
         title: h(FiShield, "Guardrails"),
         paragraphs: [
           <>
-            <strong>cdk-nag</strong> is an open-source Aspect (open source, maintained under the cdklabs organization) that checks your constructs against rule packs (AWS Solutions, HIPAA, NIST, PCI) and fails the synth on findings. CDK&apos;s own{" "}
+            <strong>cdk-nag</strong> is an open-source Aspect, maintained under the cdklabs organization, that checks your constructs against rule packs (AWS Solutions, HIPAA, NIST, PCI) and fails the synth on findings. CDK&apos;s own{" "}
             <strong>Aspects</strong> let you enforce your own rules across a whole app, like &ldquo;every bucket is encrypted&rdquo;. Add <code>RemovalPolicy</code> review, termination protection and the tests
             from before, and you have defence in depth.
           </>,
