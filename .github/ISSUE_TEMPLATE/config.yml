@@ -5,4 +5,4 @@ contact_links:
     about: Please report security problems privately, not as an issue.
   - name: Try the courses
     url: https://serverlesscreed.com
-    about: Free, hands-on DynamoDB, S3 and CDK courses.
+    about: Free, hands-on DynamoDB, S3, CDK and IAM courses.
