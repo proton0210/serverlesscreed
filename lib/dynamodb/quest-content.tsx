@@ -354,6 +354,9 @@ const rawQuestContent: Record<string, QuestContent> = {
             To get the next page, you use the <code>LastEvaluatedKey</code> from
             the previous response.
           </>,
+          <>
+            <strong>What it costs:</strong> a Scan over 100 Pokémon of about 200 bytes each is 20 KB, so roughly 2.5 read units at the eventually consistent rate (0.5 RCU per 4 KB). The same number of items at 4 KB each would cost 50.
+          </>,
         ],
         visual: <LessonScene questId="quest-3" />,
       },
@@ -523,6 +526,9 @@ async function scanTable() {
           <>
             GetItem is <strong>eventually consistent</strong> by default (half a read unit per 4 KB). Add{" "}
             <code>ConsistentRead: true</code> when you must see the very latest write; it costs a full read unit.
+          </>,
+          <>
+            <strong>What it costs:</strong> one starter card is well under 4 KB, so this GetItem is 0.5 RCU (1 RCU with <code>ConsistentRead</code>). Reading Bulbasaur with a Scan of the whole table would cost every item's size, not his.
           </>,
         ],
         visual: <LessonScene questId="quest-4" />,
@@ -1115,6 +1121,29 @@ await docClient.send(new QueryCommand({
   KeyConditionExpression: "Type1 = :type",
   ExpressionAttributeValues: { ":type": "water" }
 }));`
+          },
+          {
+            label: "Projection: what the index stores (AWS CDK)",
+            language: "typescript",
+            code: `table.addGlobalSecondaryIndex({
+  indexName: "Type1-Index",
+  partitionKey: { name: "Type1", type: dynamodb.AttributeType.STRING },
+  // KEYS_ONLY: the index holds only Type1 + Name. ALL copies every attribute (more storage,
+  // every write pays twice). INCLUDE names the handful your Query actually needs.
+  projectionType: dynamodb.ProjectionType.INCLUDE,
+  nonKeyAttributes: ["Attack", "Sprite"],
+});
+
+// A Query on the index can only return projected attributes; asking for more
+// is not an error, the attribute is just missing from the item.
+await docClient.send(new QueryCommand({
+  TableName: "JohtoPokemon",
+  IndexName: "Type1-Index",
+  KeyConditionExpression: "Type1 = :type",
+  ExpressionAttributeValues: { ":type": "water" },
+  ProjectionExpression: "#n, Attack",
+  ExpressionAttributeNames: { "#n": "Name" },
+}));`
           }
         ],
         visual: <LessonScene questId="quest-9" />,
@@ -1256,7 +1285,7 @@ await docClient.send(new UpdateCommand({
     keyTakeaways: [
       <>TransactWriteItems supports up to 100 distinct items totaling 4 MB, within one AWS account and Region. No two actions may target the same item.</>,
       <>Either all operations succeed, or they all fail together.</>,
-      <>Transactions use two underlying writes per item. Reuse a ClientRequestToken for identical application retries within its 10-minute idempotency window.</>,
+      <>Transactions use two underlying writes per item: a trade of two Pokémon under 1 KB each costs 4 WCU, where two plain UpdateItems would cost 2. Reuse a ClientRequestToken for identical application retries within its 10-minute idempotency window.</>,
       <>Condition each write on the expected owner to prevent a stale trade from overwriting newer state.</>,
     ],
     sections: [
@@ -1330,6 +1359,7 @@ await docClient.send(new TransactWriteCommand({
       <>Batch operations process multiple items in a single network request.</>,
       <>BatchGetItem accepts up to 100 keys and returns at most 16 MB per request; partial results can also occur above 1 MB per partition.</>,
       <>Responses are unordered and may contain UnprocessedKeys that must be retried.</>,
+      <>Batching saves round trips, not capacity: three GetItems or one BatchGetItem of three small keys both cost 1.5 RCU.</>,
     ],
     sections: [
       {
@@ -1509,10 +1539,20 @@ await docClient.send(new PutCommand({
       {
         title: headingWithIcon(FiLayers, "Choose your global table consistency mode"),
         paragraphs: [
-          <>MREC is the default: writes replicate asynchronously and concurrent changes use last-writer-wins reconciliation. Transactions are atomic in the originating Region, not across replicas.</>,
-          <>MRSC synchronously replicates writes and supports strongly consistent reads across replicas. It currently does not support TTL or transaction APIs. GSIs remain eventually consistent. These tradeoffs matter more than simply enabling a global table.</>,
-          <>The lab chooses MREC to retain TTL and regional transactions. Its productionPlan is a teaching checklist, not an AWS SDK input object.</>,
+          <>A global table keeps a replica of the Pokédex in two or more Regions and lets you read and write in any of them. The one decision you make at creation, and can never change, is how those replicas agree.</>,
         ],
+        table: {
+          headers: ["", "MREC (default)", "MRSC"],
+          rows: [
+            ["A write in Mumbai is…", "acknowledged locally, then copied to the other Regions (typically within a second)", "replicated to the other Regions synchronously, before it is acknowledged"],
+            ["Two Regions write the same item", "last writer wins", "no conflict: every replica applies writes in the same order"],
+            ["A strongly consistent read in another Region sees it", "only after replication catches up", "immediately"],
+            ["Regions", "2 or more, add any time", "exactly 3 (or 2 plus a witness), fixed at creation, within one Region set"],
+            ["TTL, LSIs, transactions", "all supported; a transaction is atomic in its own Region only", "none of them"],
+            ["Recovery point after losing a Region", "the last second or so of writes may be lost", "zero"],
+          ],
+          caption: "GSIs are eventually consistent in both modes. The lab chooses MREC to keep TTL and regional transactions; its productionPlan is a teaching checklist, not an AWS SDK input object.",
+        },
       },
       {
         title: headingWithIcon(FiTrendingUp, "Scale and consistency"),
