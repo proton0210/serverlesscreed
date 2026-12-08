@@ -32,7 +32,7 @@ const raw: Record<string, QuestContent> = {
     ),
     keyTakeaways: [
       <>An S3 object is bytes plus metadata, stored under a key inside a bucket.</>,
-      <>General purpose bucket names are global across all AWS accounts, so they must be unique — and they follow strict naming rules.</>,
+      <>General purpose bucket names live in a namespace shared by every AWS account, so they must be unique — or you create the bucket in your <em>account regional namespace</em>, where only your account can use the name.</>,
       <>S3 has no folders: a key like <code>sprites/grass/0252-treecko.png</code> is one string, and the slashes only look like folders.</>,
     ],
     sections: [
@@ -53,10 +53,17 @@ const raw: Record<string, QuestContent> = {
         bullets: [
           <>3–63 characters: lowercase letters, numbers, hyphens (<code>-</code>) and dots (<code>.</code>).</>,
           <>Must begin and end with a letter or number. No uppercase, no underscores, no two dots in a row.</>,
-          <>Can&apos;t look like an IP address, and can&apos;t use reserved prefixes (<code>xn--</code>, <code>sthree-</code>) or suffixes (<code>-s3alias</code>, <code>--ol-s3</code>).</>,
+          <>Can&apos;t look like an IP address, and can&apos;t use reserved prefixes (<code>xn--</code>, <code>sthree-</code>, <code>amzn-s3-demo-</code>) or suffixes (<code>-s3alias</code>, <code>--ol-s3</code>, <code>.mrap</code>, <code>--x-s3</code>, <code>--table-s3</code>; <code>-an</code> is only for namespace buckets, below).</>,
           <>Avoid dots unless you need them for static website hosting: they break virtual-hosted-style HTTPS certificates.</>,
         ],
-        postTableParagraphs: [<>Add something that makes the name yours — a team name, the environment and a short random suffix, like <code>hoenn-pokedex-prod-4821</code>.</>],
+        postTableParagraphs: [
+          <>
+            Since March 2026 there is a better answer than guessing: create the bucket in your <strong>account regional namespace</strong>. The name is your prefix plus a suffix of your account ID, the Region and <code>-an</code>, such as{" "}
+            <code>hoenn-pokedex-111122223333-ap-south-1-an</code>. No other account can take it, a deleted name stays reserved for you, and AWS lists it as the security best practice. In the SDK, put the full name in{" "}
+            <code>Bucket</code> and add <code>BucketNamespace: "account-regional"</code>; the <code>s3:x-amz-bucket-namespace</code> condition key can make it mandatory for a whole account.
+          </>,
+          <>In the shared namespace, add something that makes the name yours — a team name, the environment and a short random suffix, like <code>hoenn-pokedex-prod-4821</code>. The practice below accepts either style.</>,
+        ],
       },
       {
         title: h(FiCloud, "Choosing the Region"),
@@ -189,7 +196,7 @@ const { ETag } = await client.send(
         paragraphs: [
           <>
             A successful PUT returns an <strong>ETag</strong>, a fingerprint of the object. For a single-part upload without SSE-KMS it&apos;s the MD5 of the body; for multipart
-            uploads it isn&apos;t, so treat it as an opaque version marker, not a checksum. Recent AWS SDKs also add a CRC32 checksum to uploads by default, and S3 verifies it.
+            uploads it isn&apos;t, so treat it as an opaque version marker, not a checksum. Recent AWS SDKs (JavaScript v3 since 3.729.0) also send a CRC32 checksum with every upload as an <code>x-amz-checksum-crc32</code> header; S3 verifies it, stores it, and returns it as <code>ChecksumCRC32</code>.
           </>,
           <>
             New objects are encrypted at rest with SSE-S3 automatically (you&apos;ll see <code>ServerSideEncryption: &quot;AES256&quot;</code>). And since December 2020 S3 has
@@ -733,6 +740,7 @@ const url = await getSignedUrl(
             ["IAM policy", "A role or user", "What your own functions and people can do — the default choice"],
             ["Bucket policy", "The bucket", "Rules for everyone: deny non-TLS, require encryption, allow another account or a CloudFront distribution"],
             ["Access points", "A named endpoint on the bucket", "Separate policies per application or team on a shared bucket"],
+            ["S3 Access Grants", "A grants instance for the account", "Mapping users and groups (IAM or a corporate directory) to prefixes at scale, with the end-user identity logged in CloudTrail"],
             ["ACLs", "Buckets and objects", "Legacy. Disabled by default (Object Ownership: BucketOwnerEnforced) — leave them off"],
           ],
           caption: "Within one account, either an IAM policy or the bucket policy can allow access. Across accounts, both sides must allow it.",
@@ -866,6 +874,7 @@ const url = await getSignedUrl(
           <>Expect occasional <code>503 SlowDown</code> while S3 scales; keep the SDK&apos;s retries on.</>,
           <>Use byte-range GETs and multipart uploads in parallel for large objects; put CloudFront in front of popular sprites.</>,
           <>For single-digit-millisecond access to hot data in one Availability Zone, S3 Express One Zone uses a separate <em>directory bucket</em> type.</>,
+          <>When a tool insists on a file system, S3 Files (April 2026) mounts a general purpose bucket over NFS from EC2, ECS, EKS or Lambda, with about 1 ms latency for active data; the objects underneath are the same ones your code writes with the SDK.</>,
         ],
       },
       {
@@ -895,10 +904,6 @@ const url = await getSignedUrl(
           <>
             Storage is billed per GB-month and class; requests per thousand; and data transfer out to the internet per GB. Reads through CloudFront are usually cheaper than direct.
             Storage Class Analysis and Storage Lens show which prefixes would save money in another class.
-          </>,
-          <>
-            And if a tool insists on a file system, S3 Files (launched April 2026) can present a bucket as one — the objects underneath are the same ones your code writes with the
-            SDK.
           </>,
         ],
       },

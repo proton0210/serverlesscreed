@@ -19,7 +19,7 @@ const client = new S3Client({ region: "ap-south-1" });
 export const s3Exercises: Record<string, S3Exercise> = {
   "quest-1": {
     brief:
-      "Create the bucket for the Hoenn Pokédex archive. Fix the name so it follows the naming rules — and remember that every bucket name in AWS is global, so the obvious names are already taken. Then tell S3 which Region the bucket belongs in.",
+      "Create the bucket for the Hoenn Pokédex archive. Fix the name so it follows the naming rules — and remember that names in the shared namespace are global, so the obvious ones are already taken (or use your account regional namespace with `BucketNamespace: \"account-regional\"`; any 12-digit account ID works here). Then tell S3 which Region the bucket belongs in.",
     goal: "A valid, unique `Bucket` name and `CreateBucketConfiguration: { LocationConstraint: \"ap-south-1\" }`.",
     problemCode: `${header("CreateBucketCommand")}
 async function createArchive() {

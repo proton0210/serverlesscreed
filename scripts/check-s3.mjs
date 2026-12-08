@@ -45,6 +45,11 @@ for (const id of ids) {
 const q = (id, from, to) => s3Exercises[id].solutionCode.replace(from, to);
 assert.equal((await check("quest-1", q("quest-1", "hoenn-pokedex-archive-4821", "hoenn-pokedex"))).error, "BucketAlreadyExists");
 assert.equal((await check("quest-1", q("quest-1", 'LocationConstraint: "ap-south-1"', 'LocationConstraint: "eu-west-1"'))).error, "IllegalLocationConstraintException");
+// Account regional namespace (March 2026): accepted with BucketNamespace, refused without it or with the wrong Region.
+const ns = (name, extra = "") => q("quest-1", 'Bucket: "hoenn-pokedex-archive-4821",', `Bucket: "${name}",${extra}`);
+assert.equal((await check("quest-1", ns("hoenn-pokedex-111122223333-ap-south-1-an", ' BucketNamespace: "account-regional",'))).success, true, "account regional name should pass");
+assert.equal((await check("quest-1", ns("hoenn-pokedex-111122223333-ap-south-1-an"))).error, "InvalidBucketName", "-an without BucketNamespace should fail");
+assert.equal((await check("quest-1", ns("hoenn-pokedex-111122223333-us-east-1-an", ' BucketNamespace: "account-regional",'))).error, "InvalidBucketName", "wrong Region in the suffix should fail");
 assert.equal((await check("quest-3", q("quest-3", "0252-treecko", "0252-Treecko"))).error, "NoSuchKey");
 assert.match((await check("quest-4", q("quest-4", '"sprites/grass/"', '"sprites/grass"'))).message, /grass-old/);
 assert.equal((await check("quest-5", q("quest-5", "GLACIER_IR", "DEEP_ARCHIVE"))).success, false);

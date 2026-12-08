@@ -214,6 +214,17 @@ export function bucketNameProblem(name: string): string | null {
   return null;
 }
 
+/** Account regional namespace names end in -<12-digit account>-<region>-an; the Region must match the request's. */
+export const ACCOUNT_REGIONAL_SUFFIX = /-(\d{12})-([a-z]{2}(?:-[a-z]+)+-\d)-an$/;
+export function accountRegionalProblem(name: string, region: string): string | null {
+  if (!name.endsWith("-an")) return null;
+  const m = ACCOUNT_REGIONAL_SUFFIX.exec(name);
+  if (!m) return "A name ending in -an must be <prefix>-<12-digit account ID>-<Region>-an, for example hoenn-pokedex-111122223333-ap-south-1-an.";
+  if (m[2] !== region) return `The namespace suffix names ${m[2]}, but the bucket is being created in ${region}.`;
+  if (name.length - m[0].length < 1) return "Put your own prefix before the account regional suffix.";
+  return null;
+}
+
 /** Names someone else already owns in the simulated global namespace. */
 const TAKEN = new Set(["pokedex", "hoenn-pokedex", "hoenn-pokedex-media", "pokemon", "pokedex-media", "sprites", "hoenn"]);
 
@@ -246,7 +257,12 @@ const checks: Record<string, Checker> = {
     if (typeof name !== "string") return fail("Give the bucket a name as a string: Bucket: \"…\".");
     const problem = bucketNameProblem(name);
     if (problem) return fail(`InvalidBucketName: "${name}". ${problem}`, "InvalidBucketName");
-    if (TAKEN.has(name)) return fail(`BucketAlreadyExists: another AWS account already owns "${name}". Bucket names are global — add something unique, like your team name or a random suffix.`, "BucketAlreadyExists");
+    const nsProblem = accountRegionalProblem(name, "ap-south-1");
+    if (nsProblem) return fail(`InvalidBucketName: "${name}". ${nsProblem}`, "InvalidBucketName");
+    const accountRegional = ACCOUNT_REGIONAL_SUFFIX.test(name);
+    if (accountRegional && input.BucketNamespace !== "account-regional") return fail(`"${name}" has an account regional suffix, so the request must say so: add BucketNamespace: "account-regional". Without it S3 treats the name as a global one and rejects the reserved -an suffix.`, "InvalidBucketName");
+    if (!accountRegional && input.BucketNamespace === "account-regional") return fail(`BucketNamespace: "account-regional" needs a name that ends with -<your 12-digit account ID>-ap-south-1-an.`, "InvalidBucketName");
+    if (TAKEN.has(name)) return fail(`BucketAlreadyExists: another AWS account already owns "${name}". Names in the shared namespace are global — add something unique (a team name, a random suffix), or create the bucket in your account regional namespace.`, "BucketAlreadyExists");
     const cfg = input.CreateBucketConfiguration;
     const loc = isObj(cfg) ? cfg.LocationConstraint : undefined;
     if (loc === undefined) return fail("IllegalLocationConstraintException: the client sends to ap-south-1, so S3 needs CreateBucketConfiguration: { LocationConstraint: \"ap-south-1\" }. Only us-east-1 may omit it.", "IllegalLocationConstraintException");
