@@ -110,10 +110,10 @@ await client.send(
     quiz: {
       prompt: <>A teammate creates a folder called <code>sprites/</code> in the S3 console and uploads <code>treecko.png</code> into it. What did S3 actually store?</>,
       options: [
-        "A) A directory object and a file inside it, like a file system",
-        "B) An object with the key sprites/treecko.png (plus, from the console, an empty sprites/ placeholder object)",
-        "C) Two buckets: sprites and treecko.png",
-        "D) Nothing until the folder is saved",
+        "A) A directory object named sprites/ and a separate file object nested inside it",
+        "B) Two buckets, sprites and treecko.png, because each path segment is a bucket",
+        "C) One object whose key is sprites/treecko.png",
+        "D) Nothing, until the folder is saved with at least one real object",
       ],
       answer: <>S3 is flat. The console creates a zero-byte <code>sprites/</code> object so the empty &ldquo;folder&rdquo; shows up, and the upload is stored under the full key <code>sprites/treecko.png</code>.</>,
     },
@@ -202,10 +202,10 @@ const { ETag } = await client.send(
     quiz: {
       prompt: <>You upload <code>cards/0252-treecko.json</code> and immediately list <code>cards/</code> from another Lambda function. What does the listing show?</>,
       options: [
-        "A) The old listing for a few seconds, until S3 catches up",
-        "B) The new card — S3 has strong read-after-write consistency for PUTs and LISTs",
-        "C) The card only if both functions run in the same Availability Zone",
-        "D) Nothing until the ETag is confirmed",
+        "A) The old listing for a few seconds, until the index catches up",
+        "B) The card only if both functions run in the same Availability Zone",
+        "C) Nothing, until the ETag has been confirmed by a HeadObject call",
+        "D) The new card",
       ],
       answer: <>Since December 2020, S3 is strongly consistent for GET, PUT, LIST and DELETE: a successful write is visible to every later read and listing.</>,
     },
@@ -350,10 +350,10 @@ for await (const page of paginateListObjectsV2(
     quiz: {
       prompt: <>You call <code>ListObjectsV2</code> with <code>Prefix: &quot;sprites/&quot;</code> and <code>Delimiter: &quot;/&quot;</code>. Where does <code>sprites/grass/0252-treecko.png</code> appear?</>,
       options: [
-        "A) In Contents, as sprites/grass/0252-treecko.png",
-        "B) Rolled up into CommonPrefixes as sprites/grass/",
-        "C) Nowhere — delimiters hide nested keys",
-        "D) In both Contents and CommonPrefixes",
+        "A) Under CommonPrefixes, as sprites/grass/",
+        "B) In Contents, listed as sprites/grass/0252-treecko.png",
+        "C) In both Contents and CommonPrefixes, once each",
+        "D) Nowhere, because a delimiter hides every nested key",
       ],
       answer: <>After the prefix, the key still contains a <code>/</code>, so S3 groups it under the common prefix <code>sprites/grass/</code>. List that prefix to see the key itself.</>,
     },
@@ -494,10 +494,10 @@ try {
     quiz: {
       prompt: <>Versioning is on. You run <code>DeleteObject</code> on <code>cards/0258-mudkip.json</code> without a version ID. What happens?</>,
       options: [
-        "A) All versions are permanently deleted",
-        "B) The newest version is permanently deleted and the previous one becomes current",
-        "C) S3 adds a delete marker; GET returns 404, and every version can still be restored",
-        "D) The request fails because versioned objects can't be deleted",
+        "A) S3 adds a delete marker; the versions stay",
+        "B) Every version is permanently deleted in one call",
+        "C) The newest version is permanently deleted and the previous one becomes current",
+        "D) The request fails, because versioned objects can only be deleted by version ID",
       ],
       answer: <>In a versioned bucket a simple DELETE only adds a delete marker. Remove the marker (or GET a specific version) and the data is still there.</>,
     },
@@ -570,10 +570,10 @@ const url = await getSignedUrl(
     quiz: {
       prompt: <>A Lambda function signs a download URL with <code>expiresIn: 604800</code>. Users report the link stops working after a few hours. Why?</>,
       options: [
-        "A) S3 ignores expiresIn above 1 hour",
-        "B) The function signed with temporary role credentials, and the URL can't outlive them",
-        "C) Presigned URLs only work for uploads",
-        "D) The bucket must enable 'long URLs'",
+        "A) S3 ignores any expiresIn above one hour for download URLs by default",
+        "B) Presigned URLs only work for uploads, not downloads",
+        "C) The URL dies with the temporary credentials that signed it",
+        "D) The bucket must enable long-lived URLs in its properties",
       ],
       answer: <>A presigned URL is only as valid as the credentials that signed it. Lambda role credentials are temporary, so the URL dies with them.</>,
     },
@@ -702,10 +702,10 @@ const url = await getSignedUrl(
     quiz: {
       prompt: <>A rule moves <code>logs/</code> to STANDARD_IA after 7 days. What happens when you save it?</>,
       options: [
-        "A) It works; objects move on day 7",
-        "B) S3 rejects it: transitions to STANDARD_IA need at least 30 days",
-        "C) It works, but S3 silently changes it to 30",
-        "D) It only applies to objects uploaded after the rule",
+        "A) It works, and matching objects move on day 7",
+        "B) It works, but S3 silently rounds the value up to 30 days",
+        "C) It only applies to objects uploaded after the rule was saved",
+        "D) S3 rejects the rule",
       ],
       answer: <>S3 validates the rule and returns <code>InvalidArgument</code>: the minimum age for a transition to STANDARD_IA (or ONEZONE_IA) is 30 days.</>,
     },
@@ -763,10 +763,10 @@ const url = await getSignedUrl(
     quiz: {
       prompt: <>A role&apos;s IAM policy allows <code>s3:GetObject</code> on the bucket. The bucket policy denies <code>s3:*</code> when <code>aws:SecureTransport</code> is <code>false</code>. The role calls GetObject over HTTP. Result?</>,
       options: [
-        "A) Allowed — the IAM policy grants it",
-        "B) Denied — an explicit Deny overrides any Allow",
-        "C) Allowed, but logged as insecure",
-        "D) Denied only if Block Public Access is on",
+        "A) Denied",
+        "B) Allowed, because the IAM policy grants it",
+        "C) Allowed, but the request is logged as insecure in CloudTrail",
+        "D) Denied only if Block Public Access is on for the bucket",
       ],
       answer: <>Policy evaluation always lets an explicit Deny win. The request isn&apos;t over TLS, so the bucket policy&apos;s Deny applies.</>,
     },
@@ -836,12 +836,12 @@ const url = await getSignedUrl(
     quiz: {
       prompt: <>Your handler occasionally processes the same upload twice. What is the right fix?</>,
       options: [
-        "A) Switch to EventBridge, which guarantees exactly-once delivery",
-        "B) Make the handler idempotent, e.g. write to a deterministic key or record processed ETags",
-        "C) Disable retries on the Lambda function",
-        "D) Add a second notification to confirm the first",
+        "A) Switch to EventBridge, which guarantees exactly-once delivery to Lambda",
+        "B) Disable retries on the Lambda function and on the event source",
+        "C) Make the handler idempotent",
+        "D) Add a second notification that confirms the first before processing",
       ],
-      answer: <>S3 event delivery is at least once. Design the handler so repeating it has no extra effect.</>,
+      answer: <>S3 event delivery is at least once. Design the handler so repeating it has no extra effect: write the thumbnail to a deterministic key, or record processed ETags and skip repeats. EventBridge does not promise exactly-once delivery, and disabling retries only loses events.</>,
     },
   },
 
@@ -906,10 +906,10 @@ const url = await getSignedUrl(
     quiz: {
       prompt: <>Regulations require tournament results to be kept unaltered for 5 years, even from administrators. Which feature meets that?</>,
       options: [
-        "A) Versioning alone",
-        "B) A lifecycle rule to DEEP_ARCHIVE",
-        "C) Object Lock in compliance mode with a 5-year retention period",
-        "D) A bucket policy that denies s3:DeleteObject",
+        "A) Object Lock in compliance mode",
+        "B) Versioning with MFA delete, which stops administrators deleting versions",
+        "C) A lifecycle rule that moves results to DEEP_ARCHIVE after 30 days",
+        "D) A bucket policy that denies s3:DeleteObject to every principal",
       ],
       answer: <>Only Object Lock in compliance mode prevents any user — including the root user — from deleting or overwriting a locked version before its retention date. A bucket policy can be changed by an admin.</>,
     },

@@ -440,10 +440,10 @@ async function scanTable() {
         </>
       ),
       options: [
-        "A) Retrieves one specific item by its key",
-        "B) Reads all items in the table",
-        "C) Deletes items from the table",
-        "D) Updates items in the table",
+        "A) Retrieves one specific item by its primary key",
+        "B) Deletes items from the table",
+        "C) Updates items in the table",
+        "D) Reads all items in the table",
       ],
       answer: <>Scan reads every item in the table (1 MB per page), so its cost grows with the whole table, not with the items you keep.</>
     },
@@ -850,10 +850,10 @@ await docClient.send(new UpdateCommand({
     quiz: {
       prompt: <>Why should you use atomic counters instead of read-modify-write for game stats?</>,
       options: [
-        "A) It is faster to write code",
-        "B) It prevents race conditions and lost updates",
-        "C) It uses less storage space",
-        "D) It is required by the API"
+        "A) It uses less storage space than storing the full stats object",
+        "B) It is required by the UpdateItem API for numeric attributes",
+        "C) It prevents lost updates from concurrent writes",
+        "D) It is faster to write and easier to read in code reviews",
       ],
       answer: <>Atomic counters ensure data consistency even with concurrent updates.</>
     }
@@ -1065,10 +1065,10 @@ await docClient.send(new UpdateCommand({
     quiz: {
       prompt: <>Your Pokémon item has an attribute named <code>Status</code> — a DynamoDB reserved word. How do you safely set it in an UpdateExpression?</>,
       options: [
-        "A) Use ExpressionAttributeValues only: SET Status = :status",
-        "B) Use an ExpressionAttributeName: SET #status = :status, mapping #status to \"Status\"",
-        "C) Wrap the word in quotes: SET \"Status\" = :status",
-        "D) Reserved words can't be updated — rename the attribute first",
+        "A) Alias it with an ExpressionAttributeName such as #status",
+        "B) Wrap the word in double quotes inside the UpdateExpression string",
+        "C) Bind it with ExpressionAttributeValues only: SET Status = :status",
+        "D) Rename the attribute first, because reserved words can't be updated",
       ],
       answer: <>A # name placeholder (ExpressionAttributeNames) aliases the reserved word so DynamoDB accepts the expression.</>
     },
@@ -1123,10 +1123,10 @@ await docClient.send(new QueryCommand({
     quiz: {
       prompt: <>Why use a Global Secondary Index instead of a Scan to find all Water-type Pokémon?</>,
       options: [
-        "A) A Scan is faster.",
-        "B) A Scan cannot filter by Type1.",
-        "C) A GSI allows direct querying without reading the entire table.",
-        "D) GSIs use less storage."
+        "A) GSIs always use less storage than the base table they copy",
+        "B) A Scan cannot apply a FilterExpression to a non-key attribute such as Type1",
+        "C) A Scan is only permitted on tables that have a composite primary key",
+        "D) A GSI serves the lookup with a Query, without reading every item",
       ],
       answer: <>GSIs allow direct querying, which is significantly faster and cheaper than scanning.</>
     }
@@ -1177,10 +1177,10 @@ await docClient.send(new QueryCommand({
     quiz: {
       prompt: <>How do you fetch items in descending order (highest to lowest) using a Query in DynamoDB?</>,
       options: [
-        "A) SortDirection: 'DESC'",
-        "B) ScanIndexForward: false",
-        "C) OrderBy: 'DESC'",
-        "D) ReverseIndex: true"
+        "A) ScanIndexForward: false",
+        "B) SortDirection: \"DESC\"",
+        "C) OrderBy: { Attack: \"DESC\" }",
+        "D) ReverseIndex: true",
       ],
       answer: <>ScanIndexForward controls the read direction of the sort key.</>
     }
@@ -1237,10 +1237,10 @@ await docClient.send(new UpdateCommand({
     quiz: {
       prompt: <>What DynamoDB function checks if an attribute is missing before allowing a write?</>,
       options: [
-        "A) is_null()",
-        "B) attribute_not_exists()",
-        "C) CheckEmpty()",
-        "D) condition_missing()"
+        "A) attribute_not_exists()",
+        "B) if_not_exists_or_null()",
+        "C) is_null()",
+        "D) CheckEmpty()",
       ],
       answer: <>attribute_not_exists() ensures an item or attribute isn&apos;t already there.</>
     }
@@ -1310,10 +1310,10 @@ await docClient.send(new TransactWriteCommand({
     quiz: {
       prompt: <>What DynamoDB operation guarantees that multiple item updates either all succeed or all fail?</>,
       options: [
-        "A) BatchWriteItem",
-        "B) PutItem",
-        "C) TransactWriteItems",
-        "D) UpdateMultiple"
+        "A) TransactWriteItems",
+        "B) BatchWriteItem with ReturnValues",
+        "C) UpdateMultipleItems",
+        "D) PutItem",
       ],
       answer: <>TransactWriteItems provides ACID guarantees across up to 100 actions.</>
     }
@@ -1372,10 +1372,10 @@ const { Responses, UnprocessedKeys } = await docClient.send(new BatchGetCommand(
     quiz: {
       prompt: <>What is the maximum number of items you can retrieve in a single BatchGetItem request?</>,
       options: [
-        "A) 10",
+        "A) 100",
         "B) 25",
-        "C) 50",
-        "D) 100"
+        "C) 1,000",
+        "D) 16",
       ],
       answer: <>BatchGetItem supports up to 100 items per request.</>
     }
@@ -1428,9 +1428,9 @@ await docClient.send(new ScanCommand({
       prompt: <>Which parameter do you use to tell DynamoDB where to start reading the next page of results?</>,
       options: [
         "A) NextToken",
-        "B) Offset",
-        "C) ExclusiveStartKey",
-        "D) StartingIndex"
+        "B) ExclusiveStartKey",
+        "C) PaginationToken",
+        "D) NextContinuationToken",
       ],
       answer: <>ExclusiveStartKey is used to resume reading from the LastEvaluatedKey.</>
     }
@@ -1484,10 +1484,10 @@ await docClient.send(new PutCommand({
     quiz: {
       prompt: <>What format must the TTL attribute be in for DynamoDB to automatically delete the item?</>,
       options: [
-        "A) ISO-8601 String",
-        "B) Epoch Milliseconds",
-        "C) Epoch Seconds (Number)",
-        "D) Date Object"
+        "A) ISO-8601 string",
+        "B) Epoch seconds as a Number",
+        "C) Epoch milliseconds as a Number",
+        "D) A native Date object",
       ],
       answer: <>TTL requires a Number attribute representing the expiration time in Epoch Seconds.</>
     }
@@ -1562,10 +1562,10 @@ await docClient.send(new PutCommand({
     quiz: {
       prompt: <>Which statement is the strongest production review conclusion?</>,
       options: [
-        "A) On-demand mode eliminates hot partitions",
-        "B) PITR means restore drills are unnecessary",
-        "C) A production design must validate key distribution, failure behavior, recovery, security, cost, and observability together",
-        "D) Global Tables make every read strongly consistent",
+        "A) On-demand capacity mode eliminates hot partitions, so key design matters less",
+        "B) Point-in-time recovery means restore drills and runbooks are unnecessary",
+        "C) Global tables make every read strongly consistent in every Region",
+        "D) Validate key design, recovery, security, cost and alarms together",
       ],
       answer: <>No single DynamoDB feature replaces a tested operating model.</>
     },
