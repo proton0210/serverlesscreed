@@ -285,8 +285,8 @@ ${PY_STACK(`        table = dynamodb.Table(
 
   "quest-4": {
     brief:
-      "Add the lookup function. The starter uses a runtime Lambda no longer supports and hard-codes the table name — which CDK generates at deploy time. Use a current runtime (Node.js 22 or 24, Python 3.12 to 3.14), give the function a 10-second timeout and 256 MB of memory, and pass the real table name through `TABLE_NAME`.",
-    goal: "A current runtime, `timeout` 5–29 s, `memorySize` 256–1024 MB (Node.js 22/24 or Python 3.12–3.14), and `TABLE_NAME: table.tableName`.",
+      "Add the lookup function. The starter uses a runtime Lambda no longer supports and hard-codes the table name — which CDK generates at deploy time. Use a current runtime (Node.js 22 to 26, Python 3.12 to 3.15), give the function a 10-second timeout and 256 MB of memory, and pass the real table name through `TABLE_NAME`.",
+    goal: "The function deploys on a runtime Lambda still supports, has room to finish a lookup (seconds, not the 3-second default) and to run it (more than 128 MB), and reads the table's real, generated name — not a guess.",
     typescript: {
       problemCode: `${TS_HEAD(["dynamodb", "lambda"])}
 

@@ -81,5 +81,18 @@ expect("process.env cannot decide a prop", pass("quest-2", "typescript", sol("qu
 expect("an unconditional throw fails", pass("quest-1", "typescript", sol("quest-1", "typescript") + '\nthrow new Error("boom");\n'), false);
 expect("prototype keys are not quests", checkCdkQuest("__proto__", "x", "typescript").success, false);
 
+// ── Lambda runtimes (audit, Dec 2026) ─────────────────────────────────────
+// GA runtimes must be accepted; deprecated ones refused. When Lambda GAs a new version, add it to CURRENT_RUNTIMES.
+import { AGEING_BUT_OK_RUNTIMES, AGING_RUNTIMES, CURRENT_RUNTIMES } from "../lib/cdk/catalog.ts";
+const withRuntime = (rt) => sol("quest-4", "typescript").replace("lambda.Runtime.NODEJS_22_X", `lambda.Runtime.${rt}`);
+for (const rt of ["NODEJS_22_X", "NODEJS_24_X", "NODEJS_26_X", "PYTHON_3_12", "PYTHON_3_13", "PYTHON_3_14", "PYTHON_3_15"]) {
+  expect(`quest-4 accepts GA runtime ${rt}`, pass("quest-4", "typescript", withRuntime(rt)), true);
+}
+for (const rt of ["NODEJS_20_X", "PYTHON_3_10", "PYTHON_3_9"]) {
+  expect(`quest-4 refuses deprecated runtime ${rt}`, pass("quest-4", "typescript", withRuntime(rt)), false);
+}
+expect("python3.11 still accepted (deprecates 30 June 2027)", pass("quest-4", "typescript", withRuntime("PYTHON_3_11")), true);
+expect("no runtime is in two lists", new Set([...CURRENT_RUNTIMES, ...AGING_RUNTIMES, ...AGEING_BUT_OK_RUNTIMES]).size, CURRENT_RUNTIMES.length + AGING_RUNTIMES.length + AGEING_BUT_OK_RUNTIMES.length);
+
 console.log(failures ? `\n${failures} failure(s)` : "\nAll CDK exercises behave.");
 process.exit(failures ? 1 : 0);

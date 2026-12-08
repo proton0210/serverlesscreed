@@ -398,7 +398,7 @@ lookup = lambda_.Function(self, "LookupFn",
         paragraphs: [
           <>
             Each language version has a published deprecation date. After it, you can no longer create new functions on that runtime, and later you can&apos;t update existing ones either. The practice starter uses
-            a deprecated runtime, and the error says so. Lambda rejects a deprecated runtime when you deploy (or update), not when you synthesize, but the simulator flags it early. Check the Lambda runtimes table in the AWS documentation for the current list and dates; at the time of writing, Node.js 22 and 24 and Python 3.12 to 3.14 are current.
+            a deprecated runtime, and the error says so. Lambda rejects a deprecated runtime when you deploy (or update), not when you synthesize, but the simulator flags it early. Check the Lambda runtimes table in the AWS documentation for the current list and dates; at the time of writing (December 2026), Node.js 22, 24 and 26 and Python 3.12 to 3.15 are current; Node.js 20 and Python 3.10 are deprecated.
           </>,
         ],
         bullets: [

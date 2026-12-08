@@ -3,14 +3,14 @@
  * Kept as plain data so it is easy to update when CDK or Lambda change. Keep this file free of path aliases and JSX.
  */
 
-/** Lambda runtime support as published in the Lambda developer guide (checked October 2026). */
-export const CATALOG_AS_OF = "October 2026";
+/** Lambda runtime support as published in the Lambda developer guide (checked December 2026). */
+export const CATALOG_AS_OF = "December 2026";
 
-export const CURRENT_RUNTIMES = ["NODEJS_22_X", "NODEJS_24_X", "PYTHON_3_12", "PYTHON_3_13", "PYTHON_3_14"] as const;
+export const CURRENT_RUNTIMES = ["NODEJS_22_X", "NODEJS_24_X", "NODEJS_26_X", "PYTHON_3_12", "PYTHON_3_13", "PYTHON_3_14", "PYTHON_3_15"] as const;
 /** Still exist in aws-cdk-lib but Lambda has deprecated them or is about to. */
-export const AGING_RUNTIMES = ["NODEJS_20_X", "NODEJS_18_X", "NODEJS_16_X", "NODEJS_14_X", "NODEJS_12_X", "PYTHON_3_8", "PYTHON_3_9", "PYTHON_3_7"] as const;
-/** Still creatable today, but on their way out: accepted, with a heads-up in the lessons. */
-export const AGEING_BUT_OK_RUNTIMES = ["PYTHON_3_10", "PYTHON_3_11"] as const;
+export const AGING_RUNTIMES = ["NODEJS_20_X", "NODEJS_18_X", "NODEJS_16_X", "NODEJS_14_X", "NODEJS_12_X", "PYTHON_3_10", "PYTHON_3_9", "PYTHON_3_8", "PYTHON_3_7"] as const;
+/** Still creatable today, but on their way out (Python 3.11 deprecates 30 June 2027): accepted, with a heads-up in the lessons. */
+export const AGEING_BUT_OK_RUNTIMES = ["PYTHON_3_11"] as const;
 
 export const ENUMS: Record<string, string[]> = {
   "core.RemovalPolicy": ["DESTROY", "RETAIN", "SNAPSHOT", "RETAIN_ON_UPDATE_OR_DELETE"],
@@ -30,7 +30,7 @@ export const ENUMS: Record<string, string[]> = {
   "apigateway.Cors": ["ALL_ORIGINS", "ALL_METHODS", "DEFAULT_HEADERS"],
 };
 
-export const RUNTIME_NAMES = new Set<string>([...CURRENT_RUNTIMES, ...AGING_RUNTIMES, ...AGEING_BUT_OK_RUNTIMES, "JAVA_17", "JAVA_21", "DOTNET_8", "PROVIDED_AL2023", "PROVIDED_AL2", "NODEJS_26_X"]);
+export const RUNTIME_NAMES = new Set<string>([...CURRENT_RUNTIMES, ...AGING_RUNTIMES, ...AGEING_BUT_OK_RUNTIMES, "JAVA_17", "JAVA_21", "JAVA_25", "DOTNET_8", "DOTNET_10", "PROVIDED_AL2023", "PROVIDED_AL2"]);
 
 export type Spec = {
   /** Class name for messages: "Bucket". */
