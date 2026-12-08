@@ -31,7 +31,7 @@ export const quests: QuestMeta[] = [
   },
   {
     slug: "quest-3",
-    title: "Fetch All Pokémon",
+    title: "Fetch All Pokémon (Scan)",
     subtitle:
       "Learn when a full-table Scan is acceptable, what it costs, and how to paginate every 1 MB response safely.",
     accentColor: "#FFE066",
@@ -44,7 +44,7 @@ export const quests: QuestMeta[] = [
   },
   {
     slug: "quest-4",
-    title: "Get Your Starter Pokémon",
+    title: "Get Your Starter Pokémon (GetItem)",
     subtitle:
       "Fetch the perfect partner Pokémon with a single GetItem request, using its exact primary key.",
     accentColor: "#FFB8D2",
@@ -57,7 +57,7 @@ export const quests: QuestMeta[] = [
   },
   {
     slug: "quest-5",
-    title: "Put Mew into Your Party",
+    title: "Put Mew into Your Party (Conditional PutItem)",
     subtitle:
       "Use conditional writes to welcome legendary Pokémon without clobbering existing party data.",
     accentColor: "#B9F5FF",
@@ -70,7 +70,7 @@ export const quests: QuestMeta[] = [
   },
   {
     slug: "quest-6",
-    title: "Update Expression Mastery",
+    title: "Update Expression Mastery (UpdateItem)",
     subtitle:
       "Master UpdateExpression syntax to evolve your Pokémon records safely and predictably.",
     accentColor: "#FFD6A5",
@@ -83,7 +83,7 @@ export const quests: QuestMeta[] = [
   },
   {
     slug: "quest-7",
-    title: "Boost Mew's Stats",
+    title: "Boost Mew's Stats (Atomic Counters)",
     subtitle:
       "Fine-tune stats with atomic counters so your mythical partner is always battle ready.",
     accentColor: "#C9F0FF",
@@ -96,7 +96,7 @@ export const quests: QuestMeta[] = [
   },
   {
     slug: "quest-8",
-    title: "Release Mew Back to the Wild",
+    title: "Release Mew Back to the Wild (DeleteItem)",
     subtitle:
       "Design safe delete operations that send Pokémon home while protecting the rest of your data.",
     accentColor: "#D8B4FE",

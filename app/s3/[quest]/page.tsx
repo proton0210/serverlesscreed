@@ -19,12 +19,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!meta) return {};
   const canonical = `/s3/${meta.slug}`;
   return {
-    title: meta.title,
+    title: `${meta.title} — Amazon S3`,
     description: meta.subtitle,
     keywords: ["Amazon S3", "AWS SDK v3", ...meta.topics],
     alternates: { canonical },
-    openGraph: { type: "article", title: `${meta.title} · ServerlessCreed`, description: meta.subtitle, url: canonical },
-    twitter: { card: "summary_large_image", title: `${meta.title} · ServerlessCreed`, description: meta.subtitle },
+    openGraph: { type: "article", title: `${meta.title} — Learn Amazon S3 · ServerlessCreed`, description: meta.subtitle, url: canonical },
+    twitter: { card: "summary_large_image", title: `${meta.title} — Learn Amazon S3 · ServerlessCreed`, description: meta.subtitle },
   };
 }
 

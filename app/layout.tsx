@@ -9,11 +9,11 @@ const fontSans = FontSans({
 });
 export const metadata: Metadata = {
   title: {
-    default: "Serverless Creed — Buckets by ServerlessCreed & Tables by Serverless Creed",
+    default: "Serverless Creed — Learn AWS by doing",
     template: "%s | Serverless Creed",
   },
   description:
-    "Serverless Creed builds Buckets by ServerlessCreed for use with Amazon S3 and Tables by Serverless Creed for use with Amazon DynamoDB.",
+    "Free, hands-on courses for Amazon DynamoDB, Amazon S3, the AWS CDK and AWS IAM, with a verifiable certificate at the end. Serverless Creed also builds Buckets (for Amazon S3) and Tables (for Amazon DynamoDB), desktop clients for the same services.",
   icons: {
     icon: "/logo.jpeg",
     shortcut: "/logo.jpeg",

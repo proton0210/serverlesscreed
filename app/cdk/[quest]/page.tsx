@@ -19,12 +19,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!meta) return {};
   const canonical = `/cdk/${meta.slug}`;
   return {
-    title: meta.title,
+    title: `${meta.title} — AWS CDK`,
     description: meta.subtitle,
     keywords: ["AWS CDK", "Cloud Development Kit", "infrastructure as code", ...meta.topics],
     alternates: { canonical },
-    openGraph: { type: "article", title: `${meta.title} · ServerlessCreed`, description: meta.subtitle, url: canonical },
-    twitter: { card: "summary_large_image", title: `${meta.title} · ServerlessCreed`, description: meta.subtitle },
+    openGraph: { type: "article", title: `${meta.title} — Learn AWS CDK · ServerlessCreed`, description: meta.subtitle, url: canonical },
+    twitter: { card: "summary_large_image", title: `${meta.title} — Learn AWS CDK · ServerlessCreed`, description: meta.subtitle },
   };
 }
 

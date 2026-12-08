@@ -12,19 +12,19 @@ export function questMetadata(slug: string): Metadata {
   const keywords = ["DynamoDB", "AWS SDK v3", ...meta.topics];
 
   return {
-    title: meta.title,
+    title: `${meta.title} — Amazon DynamoDB`,
     description,
     keywords,
     alternates: { canonical },
     openGraph: {
       type: "article",
-      title: `${meta.title} · ServerlessCreed`,
+      title: `${meta.title} — Learn Amazon DynamoDB · ServerlessCreed`,
       description,
       url: canonical,
     },
     twitter: {
       card: "summary_large_image",
-      title: `${meta.title} · ServerlessCreed`,
+      title: `${meta.title} — Learn Amazon DynamoDB · ServerlessCreed`,
       description,
     },
   };
