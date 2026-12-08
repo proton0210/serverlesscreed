@@ -111,7 +111,7 @@ export const cdkExercises: Record<string, CdkExercise> = {
   "quest-1": {
     brief:
       "The `PokedexStack` class exists, but nothing creates it, so `cdk synth` would produce an empty cloud assembly. Instantiate it once in the app with the id `PokedexStack`, a `description`, and an `env` that pins it to the `ap-south-1` Region.",
-    goal: "`new PokedexStack(app, \"PokedexStack\", { description, env: { region: \"ap-south-1\" } })`.",
+    goal: "The app synthesizes one stack, described, that deploys to Mumbai whatever Region the CLI happens to point at.",
     typescript: {
       problemCode: `${TS_HEAD()}
 
@@ -188,7 +188,7 @@ app.synth()
   "quest-2": {
     brief:
       "Configure the card bucket for the dev stack. It should keep every version of a card, refuse public access and plain-HTTP requests, and — because this is a throwaway dev stack — be deleted together with its objects. The starter already fails: read the error.",
-    goal: "`versioned`, `blockPublicAccess: BLOCK_ALL`, `enforceSSL`, and `removalPolicy: DESTROY` with `autoDeleteObjects`.",
+    goal: "A dev bucket that keeps old versions, can't be made public, refuses plain HTTP, and is emptied and deleted with the stack — with the combination CDK insists on for that.",
     typescript: {
       problemCode: `${TS_HEAD(["s3"])}
 
@@ -232,7 +232,7 @@ ${PY_STACK(`        s3.Bucket(
   "quest-3": {
     brief:
       "Describe the Pokédex table. Its partition key is the Pokédex number (a Number) and its sort key is the form (a String) — the starter has the wrong key type and no sort key. Bill on demand, turn on point-in-time recovery, and add a global secondary index named `byType` on the `primaryType` String attribute.",
-    goal: "`pokedexNumber` NUMBER + `formId` STRING keys, `PAY_PER_REQUEST`, point-in-time recovery, and a `byType` index.",
+    goal: "A table keyed by Pokédex number and form (numbers sort as numbers), billed on demand, recoverable to any second, with an index that lists Pokémon by type.",
     typescript: {
       problemCode: `${TS_HEAD(["dynamodb"])}
 
@@ -346,7 +346,7 @@ ${PY_STACK(`${PY_TABLE}
   "quest-5": {
     brief:
       "Both functions were given every permission on every resource. Delete the wildcard policies and use grants instead: `LookupFn` reads the table and the card bucket (`grantReadData` and `grantRead`; no write access); `UploadFn` may only put objects (`grantPut`) into the bucket and must not read them or touch the table.",
-    goal: "Remove `addToRolePolicy`; use `table.grantReadData`, `bucket.grantRead` for the lookup and `bucket.grantPut` for the upload.",
+    goal: "No wildcard statements remain: the lookup can only read the table and the bucket, the uploader can only put objects, and the template's policies name the resources, not `*`.",
     typescript: {
       problemCode: `${TS_HEAD(["s3", "dynamodb", "lambda", "iam"])}
 
@@ -432,7 +432,7 @@ ${PY_LOOKUP}
   "quest-6": {
     brief:
       "`CARD_PREFIX` is a hard-coded guess at the bucket name. Build it from `bucket.bucketName` so it becomes `s3://<real bucket name>/cards/`. Then export two stack outputs: `CardsBucketName` (the bucket name) and `PokedexTableArn` (the table ARN).",
-    goal: "`CARD_PREFIX` built from the bucket-name token, plus `CfnOutput`s `CardsBucketName` and `PokedexTableArn`.",
+    goal: "`CARD_PREFIX` resolves to the real bucket name at deploy time instead of a guess, and the deploy prints the bucket name and table ARN for people and pipelines.",
     typescript: {
       problemCode: `${TS_HEAD(["s3", "dynamodb", "lambda"])}
 
@@ -520,7 +520,7 @@ ${PY_BUCKET}
   "quest-7": {
     brief:
       "Expose the lookup function as `GET /pokemon/{number}`. Create the API with the stage name `v1`, add a `pokemon` resource with a `{number}` child, and attach a Lambda integration to its GET method. Use explicit routes, not a proxy (`ANY`).",
-    goal: "`stageName: \"v1\"` and `GET /pokemon/{number}` routed to `lookupFn` with a `LambdaIntegration`.",
+    goal: "`GET https://…/v1/pokemon/252` reaches the lookup function, on a route of its own rather than a catch-all proxy.",
     typescript: {
       problemCode: `${TS_HEAD(["dynamodb", "lambda", "apigw"])}
 
@@ -575,7 +575,7 @@ ${PY_LOOKUP}
   "quest-8": {
     brief:
       "`ProcessorFn` makes a thumbnail for every new sprite and writes it back to `sprites/thumbs/` in the same bucket. As written, each thumbnail triggers the function again. Trigger it only for PNG files under `sprites/originals/`.",
-    goal: "`OBJECT_CREATED` notification with `prefix: \"sprites/originals/\"` and `suffix: \".png\"`.",
+    goal: "A new original PNG invokes the processor; the thumbnail it writes back into the bucket does not.",
     typescript: {
       problemCode: `${TS_HEAD(["s3", "lambda", "s3n"])}
 
@@ -655,7 +655,7 @@ ${PY_STACK(`${PY_BUCKET}
   "quest-9": {
     brief:
       "The stack takes a `stage` prop, but it destroys the bucket in every stage — including production. Make production keep its data (retain, no auto-delete) and dev stay disposable (no termination protection). Then create `PokedexDev` and `PokedexProd` from the same class: production gets termination protection and the `ap-south-1` Region, and the whole app is tagged `Project=Pokedex`.",
-    goal: "`stage` chooses the removal policy and `autoDeleteObjects`; two stacks; prod has `terminationProtection` and `env.region`; `Tags.of(app)`.",
+    goal: "One stack class, two deployments: dev can be thrown away completely, prod keeps its bucket, can't be deleted by accident, is pinned to a Region, and every resource carries the project tag.",
     typescript: {
       problemCode: `${TS_HEAD(["s3"])}
 
@@ -774,7 +774,7 @@ app.synth()
   "quest-10": {
     brief:
       "Write the test. Synthesize the stack into a `Template`, then assert three things: the bucket has versioning enabled, the table bills `PAY_PER_REQUEST`, and the stack contains exactly one table. A test with no assertions can never fail.",
-    goal: "Two `hasResourceProperties` assertions and one `resourceCountIs`.",
+    goal: "The test fails if someone turns off versioning, switches the table to provisioned billing, or adds a second table — and passes as the stack stands.",
     typescript: {
       problemCode: `${TS_HEAD(["s3", "dynamodb", "assertions"])}
 
@@ -884,7 +884,7 @@ def test_pokedex_stack_is_safe_by_default():
   "quest-11": {
     brief:
       "Finish `SecureBucket`, a construct every team can reuse. It must create its bucket inside itself (scope `this`, not the outer `scope`) with versioning, S3-managed encryption, Block Public Access and `enforceSSL`. Then use it twice in the stack: `Cards` and `Sprites`. Each `SecureBucket` holds exactly one bucket.",
-    goal: "A bucket created with `this` as scope and the four secure settings, and two `SecureBucket`s: `Cards` and `Sprites`.",
+    goal: "Two buckets, `Cards` and `Sprites`, each created by the same construct with the same four safeguards, without the construct's children colliding.",
     typescript: {
       problemCode: `${TS_HEAD(["s3"])}
 
@@ -997,7 +997,7 @@ app.synth()
   "quest-12": {
     brief:
       "The launch review found problems in the production stack. The table and the bucket would be deleted with the stack, and the bucket also auto-deletes its objects (remove `autoDeleteObjects`: it only works with DESTROY). The table has no deletion protection or point-in-time recovery. The bucket isn't versioned and accepts plain HTTP. The stack itself can be deleted by accident. Fix all of them.",
-    goal: "Table: `RETAIN`, `deletionProtection`, point-in-time recovery. Bucket: `RETAIN` (no auto-delete), versioned, `enforceSSL`. Stack: `terminationProtection`.",
+    goal: "Deleting or replacing anything in this stack can't lose a card: the table and bucket survive a stack delete, the table can't be dropped, old versions and point-in-time backups exist, and the stack itself refuses to be deleted.",
     typescript: {
       problemCode: `${TS_HEAD(["s3", "dynamodb"])}
 

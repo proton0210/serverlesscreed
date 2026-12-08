@@ -20,7 +20,7 @@ export const s3Exercises: Record<string, S3Exercise> = {
   "quest-1": {
     brief:
       "Create the bucket for the Hoenn Pokédex archive. Fix the name so it follows the naming rules — and remember that names in the shared namespace are global, so the obvious ones are already taken (or use your account regional namespace with `BucketNamespace: \"account-regional\"`; any 12-digit account ID works here). Then tell S3 which Region the bucket belongs in.",
-    goal: "A valid, unique `Bucket` name and `CreateBucketConfiguration: { LocationConstraint: \"ap-south-1\" }`.",
+    goal: "S3 accepts the name (valid, and nobody else's) and creates the bucket in Mumbai, not in us-east-1 by accident.",
     problemCode: `${header("CreateBucketCommand")}
 async function createArchive() {
   const command = new CreateBucketCommand({
@@ -48,7 +48,7 @@ async function createArchive() {
   "quest-2": {
     brief:
       "Upload Treecko's Pokédex card to `cards/0252-treecko.json`. Tell S3 it's JSON with `ContentType`, and tag it with user metadata `generation: \"3\"` so tools can read the generation without downloading the card.",
-    goal: "Add `ContentType: \"application/json\"` and `Metadata: { generation: \"3\" }`.",
+    goal: "A browser that opens the card sees JSON, not a download, and a HEAD on it reveals which generation it belongs to.",
     problemCode: `${header("PutObjectCommand")}
 const card = { number: 252, name: "Treecko", types: ["grass"], region: "Hoenn" };
 
@@ -84,7 +84,7 @@ async function uploadCard() {
   "quest-3": {
     brief:
       "Read Treecko's card back. This code gets a `NoSuchKey` error and, even with the right key, would log a stream instead of the card. Fix the key and turn the body into an object.",
-    goal: "Use the exact key, then `await response.Body.transformToString()` and `JSON.parse` it.",
+    goal: "The call finds the card (keys are exact) and the log shows Treecko's fields, not a stream object.",
     problemCode: `${header("GetObjectCommand")}
 async function readCard() {
   const response = await client.send(
@@ -116,7 +116,7 @@ async function readCard() {
   "quest-4": {
     brief:
       "List every grass-type sprite. There are more than 1,000, so a single `ListObjectsV2` call won't return them all. Scope the listing with a prefix and keep asking for the next page until S3 says there are no more.",
-    goal: "`Prefix: \"sprites/grass/\"`, pass `ContinuationToken`, and loop on `NextContinuationToken`.",
+    goal: "Every grass sprite is collected and nothing else: the listing is scoped, and it keeps going past the first 1,000 keys until S3 says it is done.",
     problemCode: `${header("ListObjectsV2Command")}
 async function listGrassSprites() {
   const keys = [];
@@ -157,7 +157,7 @@ async function listGrassSprites() {
   "quest-5": {
     brief:
       "Tournament battle replays are watched a few times a year, must start playing the moment someone clicks, and are kept for years. Choose the storage class that costs least for that pattern.",
-    goal: "Set `StorageClass` on the upload.",
+    goal: "The replay lands in the class that is cheapest for rare, instant, years-long reads — not the default, and not one that needs a restore.",
     problemCode: `${header("PutObjectCommand")}
 async function archiveReplay(replay) {
   await client.send(
@@ -188,7 +188,7 @@ async function archiveReplay(replay) {
   "quest-6": {
     brief:
       "Two researchers upload Mudkip's card at almost the same moment. Make your upload create-only, so it fails instead of replacing a card that already exists, and handle that failure.",
-    goal: "Add `IfNoneMatch: \"*\"` and catch the `PreconditionFailed` error.",
+    goal: "The second upload of Mudkip's card is refused by S3 instead of overwriting the first, and the code treats that refusal as a normal outcome.",
     problemCode: `${header("PutObjectCommand")}
 const card = { number: 258, name: "Mudkip", types: ["water"], region: "Hoenn" };
 
@@ -237,7 +237,7 @@ async function addCard() {
   "quest-7": {
     brief:
       "Trainers upload their own sprite PNGs straight from the browser. Your server signs a URL for exactly one upload. This code signs the wrong operation and lets the link live for a day — fix both.",
-    goal: "Sign a `PutObjectCommand` with `ContentType: \"image/png\"` and `expiresIn: 300`.",
+    goal: "The link lets a browser PUT one PNG to one key for a few minutes — and nothing else, for no longer.",
     problemCode: `${header("GetObjectCommand, PutObjectCommand", '\nimport { getSignedUrl } from "@aws-sdk/s3-request-presigner";')}
 export async function createUploadUrl(trainerId) {
   const command = new GetObjectCommand({
@@ -263,7 +263,7 @@ export async function createUploadUrl(trainerId) {
   "quest-8": {
     brief:
       "The Sinnoh League final is an 80 GiB replay. `Upload` from `@aws-sdk/lib-storage` splits it into parts and sends several at once, but the part size here breaks S3's limits. Pick a part size that works, and make sure a failed upload doesn't leave billed parts behind.",
-    goal: "Choose a `partSize` that keeps the upload within 10,000 parts, and stop keeping parts when an upload fails.",
+    goal: "80 GiB fits inside S3's part limits, and a failed upload leaves no billed parts behind.",
     problemCode: `${header("", '\nimport { Upload } from "@aws-sdk/lib-storage";\nimport { createReadStream } from "node:fs";').replace("S3Client, ", "S3Client")}
 const replaySizeBytes = 80 * 1024 ** 3; // 80 GiB
 
@@ -308,7 +308,7 @@ async function uploadReplay(path) {
   "quest-9": {
     brief:
       "Replays are watched a lot in their first month and rarely after. Move them to Standard-IA at 30 days, delete them after a year, and abort multipart uploads that never finished after 7 days. S3 rejects the transition as written — find out why.",
-    goal: "Fix the transition `Days`, then add `Expiration` and `AbortIncompleteMultipartUpload`.",
+    goal: "S3 accepts the rule: replays move to Standard-IA as early as S3 allows, disappear after a year, and abandoned multipart uploads are cleaned up after a week.",
     problemCode: `${header("PutBucketLifecycleConfigurationCommand")}
 async function tidyReplays() {
   await client.send(
@@ -354,7 +354,7 @@ async function tidyReplays() {
   "quest-10": {
     brief:
       "An intern wrote a bucket policy to \"make sprites load faster\" by making every object public. Block Public Access rejects it. Replace that statement with one that keeps the archive private and denies any request that doesn't use TLS.",
-    goal: "Remove the public `Allow`; add a `Deny` for `s3:*` when `aws:SecureTransport` is `\"false\"`, on the bucket and its objects.",
+    goal: "Nothing in the archive is public, and any request over plain HTTP — to the bucket or to an object — is refused.",
     problemCode: `${header("PutBucketPolicyCommand")}
 const bucketArn = "arn:aws:s3:::hoenn-pokedex-media";
 
@@ -410,7 +410,7 @@ async function lockVault() {
   "quest-11": {
     brief:
       "A Lambda function makes a thumbnail for every new sprite and writes it to `sprites/thumbs/`. The notification below fires for every new object — including the thumbnails the function writes. Filter it so only original PNGs trigger the function.",
-    goal: "Add a `Filter` with a `prefix` of `sprites/originals/` and a `suffix` of `.png`.",
+    goal: "An original PNG triggers the function; the thumbnail it writes does not, so the loop is broken.",
     problemCode: `${header("PutBucketNotificationConfigurationCommand")}
 async function watchSprites() {
   await client.send(
