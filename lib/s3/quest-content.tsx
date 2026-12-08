@@ -60,7 +60,7 @@ const raw: Record<string, QuestContent> = {
           <>
             Since March 2026 there is a better answer than guessing: create the bucket in your <strong>account regional namespace</strong>. The name is your prefix plus a suffix of your account ID, the Region and <code>-an</code>, such as{" "}
             <code>hoenn-pokedex-111122223333-ap-south-1-an</code>. No other account can take it, a deleted name stays reserved for you, and AWS lists it as the security best practice. In the SDK, put the full name in{" "}
-            <code>Bucket</code> and add <code>BucketNamespace: "account-regional"</code>; the <code>s3:x-amz-bucket-namespace</code> condition key can make it mandatory for a whole account.
+            <code>Bucket</code> and add <code>BucketNamespace: &quot;account-regional&quot;</code>; the <code>s3:x-amz-bucket-namespace</code> condition key can make it mandatory for a whole account.
           </>,
           <>In the shared namespace, add something that makes the name yours — a team name, the environment and a short random suffix, like <code>hoenn-pokedex-prod-4821</code>. The practice below accepts either style.</>,
         ],

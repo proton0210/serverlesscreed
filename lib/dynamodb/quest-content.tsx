@@ -528,7 +528,7 @@ async function scanTable() {
             <code>ConsistentRead: true</code> when you must see the very latest write; it costs a full read unit.
           </>,
           <>
-            <strong>What it costs:</strong> one starter card is well under 4 KB, so this GetItem is 0.5 RCU (1 RCU with <code>ConsistentRead</code>). Reading Bulbasaur with a Scan of the whole table would cost every item's size, not his.
+            <strong>What it costs:</strong> one starter card is well under 4 KB, so this GetItem is 0.5 RCU (1 RCU with <code>ConsistentRead</code>). Reading Bulbasaur with a Scan of the whole table would cost every item&apos;s size, not his.
           </>,
         ],
         visual: <LessonScene questId="quest-4" />,

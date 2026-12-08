@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
+import { QUIZ_ANSWERS } from '../lib/certificates/quiz-answers.ts';
 const origin = process.env.TEST_ORIGIN || 'http://localhost:3100';
 const slugs = (await readdir(new URL('../app/dynamodb/', import.meta.url), {withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name);
 for (const path of ['', ...slugs.map(x=>'/'+x)]) {
@@ -78,8 +79,8 @@ assert.ok(!scan.error);
 
 // Certificates (lib/certificates): stamps from passing routes, server-graded checks, issue, idempotency, delete.
 const learnerId=crypto.randomUUID(), otherLearner=crypto.randomUUID();
-const ansFor={'quest-1':1,'quest-2':1,'quest-3':1,'quest-4':1,'quest-5':2,'quest-6':2,'quest-7':1,'quest-8':2};
-const wrong=await post('check-answer',{quest:'quest-1',option:0,learnerId});
+const ansFor=Object.fromEntries(['quest-1','quest-2','quest-3','quest-4','quest-5','quest-6','quest-7','quest-8'].map(q=>[q,QUIZ_ANSWERS[q]]));
+const wrong=await post('check-answer',{quest:'quest-1',option:(QUIZ_ANSWERS['quest-1']+1)%4,learnerId});
 assert.equal(wrong.correct,false);assert.equal(wrong.stamp,undefined,'no stamp for a wrong answer');
 await post('check-answer',{quest:'nope',option:0},400);
 const stamps=[];
