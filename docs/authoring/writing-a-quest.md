@@ -6,7 +6,7 @@ A quest is about 15 minutes of doing, not watching. It teaches **one** AWS conce
 
 | Part | What it does | Where it lives |
 | --- | --- | --- |
-| **Meta** | Title, one-line subtitle, 2–3 topics, difficulty, duration | `lib/<course>/quests.ts` |
+| **Meta** | Title (carrying the AWS term, e.g. "Conditional writes"), one-line subtitle, 2–3 topics, difficulty, duration | `lib/<course>/quests.ts` |
 | **Intro** | The Pokédex problem in 2–3 sentences, ending on why it matters | `quest-content` → `intro` |
 | **Key takeaways** | 2–4 bullets the learner should be able to repeat afterwards | `keyTakeaways` |
 | **Sections** | 2–4 short sections. Usually: the concept → what goes wrong → the fix | `sections[]` |
@@ -31,13 +31,16 @@ A quest is about 15 minutes of doing, not watching. It teaches **one** AWS conce
 - The **checker rule** returns the service's real error where one exists (`ConditionalCheckFailedException`, `NoSuchKey`, `ValidationException`). Otherwise it returns a one-sentence hint that points at the concept, not the answer.
 - Add at least one **wrong-but-plausible** answer to the tests and make sure it fails with a helpful message.
 - CDK quests need both **TypeScript and Python** versions.
+- IAM quests: the checker rule must probe requests that should be **allowed and requests that should be denied**. A policy that allows everything passes a test that only checks allows.
 
 ## The check question
 
 - Test understanding, not recall of a method name.
 - Make all four options plausible. The wrong ones should be mistakes real developers make.
-- Explain why the right answer is right in one or two sentences.
+- Keep the options a similar length. The correct one must **not** be the longest; that's the first thing a guesser picks.
+- Explain why the right answer is right in one or two sentences, so a learner who guessed still learns the reason.
 - Add its index to `lib/certificates/quiz-answers.ts`. Never reveal it in the lesson text.
+- Check the course's answer spread before you pick the index. Answers should land on A–D in roughly equal numbers across a course, not cluster on one letter.
 
 ## Accuracy checklist
 

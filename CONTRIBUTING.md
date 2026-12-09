@@ -91,7 +91,14 @@ DynamoDB quests have one route each.
 - **One concept per quest**, 12–25 minutes. If it needs more, it's two quests.
 - **Every starter must fail and every reference solution must pass.** The tests enforce this.
 - **Teach the failure.** Show what goes wrong without the pattern (the throttled scan, the overwritten item, the infinite S3 trigger loop) before the fix.
+- **Quest titles carry the AWS term** ("Conditional writes", "Lifecycle rules", not just the Pokémon hook), and the quest page's `<title>` ends with the service name. Learners search for the AWS word.
+- **Exercise goals describe the outcome**, not the line to type. The exact code belongs in the starter's comments and the checker's messages.
+- **Quiz questions:** all four options plausible, the correct one is **never the longest**, and the explanation gives the reason, not just the letter. Across a course, spread the answers over A–D so nobody can pass by always picking C.
 - **Pokémon theme:** use Pokémon *names* and Pokédex facts only. No official artwork, sprites, logos or models. The cast on screen is the original Data Critters.
+
+### Lambda runtimes in the CDK course
+
+`lib/cdk/catalog.ts` lists the runtimes the checker accepts (`CURRENT_RUNTIMES`), tolerates (`AGEING_BUT_OK_RUNTIMES`) and refuses (`AGING_RUNTIMES`), with `CATALOG_AS_OF` stating when it was last checked. When Lambda releases or deprecates a runtime, update those lists, `CATALOG_AS_OF` and the pinned cases in `scripts/check-cdk-unit.mjs` in the same PR.
 
 ## Before you open a pull request
 
@@ -100,10 +107,24 @@ npm run lint
 npx tsc --noEmit
 npm run test:dynamodb:sdk
 npm run test:cdk:unit
+npm run test:iam:unit
 npm run build
-# then, against a fresh `next start -p 3100` for each:
-npm run test:dynamodb && npm run test:s3 && npm run test:cdk
 ```
+
+Then the contract suite for the course you changed, against a production server:
+
+```bash
+CERT_STORE=file CERT_STAMP_SECRET=local-test-secret npx next start -p 3100 &
+npm run test:dynamodb       # or test:s3 / test:cdk / test:iam
+```
+
+Give **each** suite a fresh server. The certificate endpoint is rate-limited per IP, so a second suite against the same server fails on its certificate checks, not on your change. CI does the same thing with one job per suite.
+
+Things that trip people up:
+
+- Quotes and apostrophes in JSX lesson text must be written as `&quot;` and `&apos;` — `react/no-unescaped-entities` fails `npm run lint`.
+- `next build` occasionally stops with a Next.js security-advisory notice and exit code 1. Run it again; it isn't your change.
+- `scripts/check-dynamodb.mjs` reads the quiz answers from `lib/certificates/quiz-answers.ts`. Don't hard-code an answer index in a test.
 
 Then:
 
