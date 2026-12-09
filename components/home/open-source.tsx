@@ -6,7 +6,24 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 type Project = { project: string; repo: string; prs: [number, string][] };
 
 const PROJECTS: Project[] = [
-  { project: "AWS CDK CLI", repo: "aws/aws-cdk-cli", prs: [[2023, "cdk watch now respects stack outputs"]] },
+  {
+    project: "AWS CDK CLI",
+    repo: "aws/aws-cdk-cli",
+    prs: [
+      [2023, "cdk watch now respects stack outputs"],
+      [2030, "cdk diff accepts --parameters like deploy does"],
+      [2028, "Drift detection reads every page of results"],
+      [2162, "Cloud assembly API exposes where each property was set"],
+    ],
+  },
+  {
+    project: "AWS CDK",
+    repo: "aws/aws-cdk",
+    prs: [
+      [39601, "Size conversions honour the rounding mode in the same unit"],
+      [39648, "Step Functions docs: how to read an S3 item key from input"],
+    ],
+  },
   {
     project: "Powertools for AWS Lambda (TypeScript)",
     repo: "aws-powertools/powertools-lambda-typescript",
@@ -15,6 +32,21 @@ const PROJECTS: Project[] = [
       [5776, "Parser supports EventBridge WITH_METADATA deliveries"],
     ],
   },
+  {
+    project: "Powertools for AWS Lambda (Python)",
+    repo: "aws-powertools/powertools-lambda-python",
+    prs: [[8615, "AppConfig provider recovers after a rejected poll token"]],
+  },
+  {
+    project: "cfn-lint",
+    repo: "aws-cloudformation/cfn-lint",
+    prs: [
+      [4753, "Report every missing required deployment parameter"],
+      [4754, "No false findings when gathered properties can't be resolved"],
+      [4755, "Find real dependency cycles through SAM resources"],
+    ],
+  },
+  { project: "Cloud Custodian", repo: "cloud-custodian/cloud-custodian", prs: [[11178, "New account action: create an IAM Access Analyzer"]] },
   {
     project: "AWS GenAI DB Modernizer",
     repo: "aws-samples/sample-aws-genai-db-modernizer",
@@ -28,16 +60,29 @@ const PROJECTS: Project[] = [
       [435, "Preserve PostgreSQL index order in the collector"],
     ],
   },
-  { project: "AI/ML Security Assessment", repo: "aws-samples/sample-aiml-security-assessment", prs: [[65, "Choose which service assessments run"]] },
   {
     project: "Serverless Patterns",
     repo: "aws-samples/serverless-patterns",
     prs: [
       [2704, "New pattern: Cognito, Lambda and DynamoDB"],
       [2740, "New pattern: Cognito, AppSync and Bedrock"],
+      [3275, "New pattern: semantic search with Bedrock and DynamoDB vectors"],
     ],
   },
+  {
+    project: "Per-model Bedrock sample",
+    repo: "aws-samples/sample-per-model-bedrock",
+    prs: [
+      [118, "Notebook continues when batch listing is denied"],
+      [244, "Only report models the account can actually use"],
+    ],
+  },
+  { project: "Autonomous Cloud Coding Agents", repo: "aws-samples/sample-autonomous-cloud-coding-agents", prs: [[960, "MicroVM roles follow the Bedrock geography in use"]] },
+  { project: "Multi-agent chat on AgentCore", repo: "aws-samples/sample-multi-agent-orchestration-chat-on-agentcore", prs: [[150, "Sub-agents can run at their own reasoning effort"]] },
+  { project: "AI/ML Security Assessment", repo: "aws-samples/sample-aiml-security-assessment", prs: [[65, "Choose which service assessments run"]] },
+  { project: "Visual Asset Management System", repo: "awslabs/visual-asset-management-system", prs: [[743, "Bootstrap config responses are never cached by CloudFront"]] },
   { project: "Amazon Bedrock RAG", repo: "aws-samples/amazon-bedrock-rag", prs: [[22, "Update the README for SonarLint, now SonarQube"]] },
+  { project: "Awesome DynamoDB", repo: "alexdebrie/awesome-dynamodb", prs: [[53, "List Tables by Serverless Creed under Tools"]] },
   { project: "Syntax UI", repo: "SyntaxUI/syntaxui", prs: [[141, "Fix the id on the spring animated features component"]] },
   { project: "Next to None (MDX course)", repo: "meech-ward/next-to-none-mdx", prs: [[5, "Fix a video link in the getting-started lesson"]] },
 ];
@@ -125,7 +170,7 @@ export function OpenSourceSection() {
           <span className="block text-[var(--sc-accent)]">I build these courses.</span>
         </h2>
         <p className="mt-5 max-w-[660px] text-[17px] leading-relaxed text-[var(--sc-ink-2)]">
-          I’m a developer from Mumbai who learns AWS by building with it. Along the way I’ve been lucky to have {PR_COUNT} contributions accepted by projects I rely on, like the AWS CDK CLI and Powertools for AWS Lambda, and I’m grateful to the maintainers who took the time to review them. I try to bring the same care to every lesson here. If you ever spot a mistake, please tell me and I’ll fix it.
+          I’m a developer from Mumbai who learns AWS by building with it. Along the way I’ve been lucky to have {PR_COUNT} contributions accepted by projects I rely on, like the AWS CDK, cfn-lint and Powertools for AWS Lambda, and I’m grateful to the maintainers who took the time to review them. I try to bring the same care to every lesson here. If you ever spot a mistake, please tell me and I’ll fix it.
         </p>
 
         <div className="mt-14 grid gap-10 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-14">
